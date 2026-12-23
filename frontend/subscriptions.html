@@ -3,20 +3,24 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="theme-color" content="#2457d6" />
+    <meta name="theme-color" content="#075946" />
+    <meta name="robots" content="noindex,nofollow" />
+    <meta name="referrer" content="no-referrer" />
     <title>Your watches · WARNwatcher</title>
+    <link rel="icon" href="./mark.svg" />
     <link rel="stylesheet" href="./styles.css" />
   </head>
   <body>
     <main class="container subscriptions-container">
       <header class="page-header">
         <a class="brand" href="./index.html" aria-label="WARNwatcher home">
-          <span class="brand-mark" aria-hidden="true">W</span>
+          <span class="brand-mark" aria-hidden="true"></span>
           <span class="brand-name">WARN<span>watcher</span></span>
         </a>
         <h1>Your company watches</h1>
         <p>Edit alert criteria, pause a watch, or remove one you no longer need.</p>
       </header>
+      <p class="demo-note" data-demo hidden>Local demo · Sample records only. No email is sent.</p>
 
       <div class="account-bar">
         <p id="auth-summary"></p>
@@ -24,18 +28,28 @@
       </div>
 
       <nav class="button-row" aria-label="Watchlist navigation">
-        <a class="button-link" href="./index.html">Create watch</a>
+        <a class="button-link" href="./watch.html">Create watch</a>
+        <a class="button-link secondary" href="./check.html">Import company list</a>
         <a class="button-link secondary" href="./notices.html">Browse notices</a>
         <button id="refresh" type="button" class="secondary">Refresh</button>
       </nav>
 
       <p id="status" role="status" aria-live="polite"></p>
-      <form id="subscriptions-form">
+      <form method="post" id="subscriptions-form">
         <section id="subscriptions-list" aria-label="Existing watches"></section>
         <button id="save-all" type="submit" disabled>Save changes</button>
       </form>
     </main>
 
+    <footer class="site-footer">
+      <nav aria-label="Legal">
+        <a href="./privacy.html">Privacy Policy</a>
+        <a href="./terms.html">Terms of Use</a>
+      </nav>
+    </footer>
+
+    <script src="./shared.js"></script>
+    <script src="./session.js"></script>
     <script src="./subscriptions.js"></script>
   </body>
 </html>

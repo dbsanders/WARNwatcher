@@ -1,0 +1,2 @@
+# Exercise the same parser dependencies used in the production ingestion ZIP.
+-r ../lambda/ingest/requirements-feeds.txt

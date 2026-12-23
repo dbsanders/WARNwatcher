@@ -7,18 +7,17 @@ const loginPanel = document.getElementById("login-panel");
 const signupPanel = document.getElementById("signup-panel");
 const resendVerificationBtn = document.getElementById("resend-verification");
 
-// Override with localStorage value for development if needed.
-const apiBase = localStorage.getItem("warnwatcher_api_base") || "https://api.warnwatcher.com";
-
 const existingToken = localStorage.getItem("warnwatcher_auth_token");
 if (existingToken) {
-  window.location.href = "./index.html";
+  window.location.href = "./watch.html";
 }
 
 function selectAuthPanel(panelName) {
   const showLogin = panelName === "login";
   loginTab.setAttribute("aria-selected", String(showLogin));
   signupTab.setAttribute("aria-selected", String(!showLogin));
+  loginTab.tabIndex = showLogin ? 0 : -1;
+  signupTab.tabIndex = showLogin ? -1 : 0;
   loginPanel.hidden = !showLogin;
   signupPanel.hidden = showLogin;
   statusEl.textContent = "";
@@ -26,6 +25,15 @@ function selectAuthPanel(panelName) {
 
 loginTab.addEventListener("click", () => selectAuthPanel("login"));
 signupTab.addEventListener("click", () => selectAuthPanel("signup"));
+
+selectAuthPanel(location.hash === "#signup" ? "signup" : "login");
+document.querySelector(".auth-tabs").addEventListener("keydown", (event) => {
+  if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
+  event.preventDefault();
+  const next = event.key === "Home" || (event.key !== "End" && event.target === signupTab) ? loginTab : signupTab;
+  next.click();
+  next.focus();
+});
 
 async function parseJson(res) {
   try {
@@ -62,6 +70,7 @@ signupForm.addEventListener("submit", async (event) => {
       : "Account created. Check your email for a verification link.";
     loginForm.elements.email.value = payload.email;
     loginForm.elements.password.focus();
+    displayDemoLink(statusEl, body.demo_link);
   } catch (_err) {
     statusEl.textContent = "Network error. Try again.";
   }
@@ -86,6 +95,7 @@ resendVerificationBtn.addEventListener("click", async () => {
     statusEl.textContent = res.ok
       ? "If this account needs verification, a new link is on its way."
       : `Could not resend: ${body.message || "request failed"}`;
+    if (res.ok) displayDemoLink(statusEl, body.demo_link);
   } catch (_err) {
     statusEl.textContent = "Network error. Try again.";
   }
@@ -115,7 +125,7 @@ loginForm.addEventListener("submit", async (event) => {
 
     localStorage.setItem("warnwatcher_auth_token", String(body.access_token || ""));
     localStorage.setItem("warnwatcher_auth_email", String(body.email || payload.email));
-    window.location.href = "./index.html";
+    window.location.href = "./watch.html";
   } catch (_err) {
     statusEl.textContent = "Network error. Try again.";
   }

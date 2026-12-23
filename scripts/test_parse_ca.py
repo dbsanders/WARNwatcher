@@ -8,7 +8,7 @@ from openpyxl import Workbook
 # - If a path is provided, parse that XLSX.
 # - Otherwise, generate an in-memory sample and parse it.
 sys.path.append(str(Path(__file__).resolve().parents[1] / "lambda" / "ingest"))
-import app  # noqa: E402
+from ca_xlsx import parse_ca_xlsx  # noqa: E402
 
 
 def build_sample_xlsx() -> bytes:
@@ -29,10 +29,8 @@ def main() -> None:
     else:
         content = build_sample_xlsx()
 
-    notices = app.parse_ca_xlsx(content)
+    notices = parse_ca_xlsx(content)
     print(f"Parsed notices: {len(notices)}")
-    for n in notices:
-        print(n)
 
 
 if __name__ == "__main__":

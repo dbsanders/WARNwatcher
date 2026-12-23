@@ -1,0 +1,379 @@
+@media (min-width: 621px) {
+  .admin-container {
+    width: min(100% - 32px, 1100px);
+  }
+}
+
+.admin-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 18px;
+}
+
+#page-number {
+  font-size: 0.9rem;
+  color: var(--muted);
+}
+
+#admin-users {
+  width: 100%;
+  margin-top: 16px;
+  border-collapse: collapse;
+  font-size: 0.92rem;
+  text-align: left;
+  line-height: 1.5;
+}
+
+#admin-users :is(th, td) {
+  padding: 14px 10px;
+  border-bottom: 1px solid var(--line);
+}
+
+#admin-users thead {
+  background: var(--surface-soft);
+  color: var(--muted);
+  font-size: 0.86rem;
+}
+
+#admin-users tbody th {
+  width: 34%;
+  overflow-wrap: anywhere;
+  font-weight: 650;
+}
+
+#admin-users time {
+  display: block;
+  font-size: 0.87rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.verification {
+  display: inline-block;
+  padding: 2px 9px;
+  margin-bottom: 3px;
+  border-radius: 12px;
+  background: var(--surface-soft);
+  color: var(--muted);
+  font-size: 0.82rem;
+  font-weight: 680;
+}
+
+.verified {
+  background: var(--brand-soft);
+  color: var(--brand-dark);
+}
+
+.unverified {
+  background: #fff1d6;
+  color: #83410b;
+}
+
+@media (max-width: 850px) {
+  #admin-users, #admin-users tbody {
+    display: block;
+  }
+
+  #admin-users thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  #admin-users tbody tr {
+    display: block;
+    margin-top: 12px;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    overflow: hidden;
+  }
+
+  #admin-users tbody th {
+    display: block;
+    width: 100%;
+    background: var(--surface-soft);
+  }
+
+  #admin-users td {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 9px 10px;
+    text-align: right;
+  }
+
+  #admin-users td::before {
+    content: attr(data-label);
+    font-weight: 600;
+    color: var(--muted);
+    text-align: left;
+  }
+
+  #admin-users td:last-child {
+    border: 0;
+  }
+}
+
+@media (max-width: 380px) {
+  .admin-container .account-bar {
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+
+  .admin-container #logout {
+    width: 100%;
+  }
+
+  #admin-users time {
+    font-size: 0.8rem;
+  }
+
+  .admin-actions button {
+    padding-inline: 10px;
+  }
+}
+
+#admin-sections {
+  display: flex;
+  gap: 18px;
+  border-bottom: 1px solid var(--line);
+}
+
+#admin-sections button,
+#collector-table thead button {
+  color: var(--muted);
+  background: transparent;
+  box-shadow: none;
+  border: 0;
+  border-radius: 0;
+  padding: 8px 0;
+  transform: none;
+}
+
+#admin-sections button {
+  border-bottom: 3px solid transparent;
+}
+
+#admin-sections button[aria-pressed="true"] {
+  color: var(--brand);
+  border-bottom-color: currentColor;
+}
+
+#admin-sections button:hover,
+#collector-table thead button:hover {
+  color: var(--brand-dark);
+}
+
+#status[data-tone="neutral"] {
+  background: var(--surface-soft);
+}
+
+#status[data-tone="warning"] {
+  background: #fff4df;
+  border-color: #f1d6a6;
+  color: #77410f;
+}
+
+#health-summary, #incident-fields {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 16px;
+  font-variant-numeric: tabular-nums;
+}
+
+#health-summary {
+  margin: 20px 0;
+  background: var(--surface-soft);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 18px;
+}
+
+#health-summary div {
+  display: flex;
+  flex-direction: column-reverse;
+  justify-content: flex-end;
+  gap: 5px;
+}
+
+#health-summary dt, #incident-fields dt {
+  font-size: 0.84rem;
+  color: var(--muted);
+  line-height: 1.35;
+}
+
+#health-summary dd {
+  margin: 0;
+  font-size: 1.65rem;
+  font-weight: 730;
+  color: var(--brand-dark);
+}
+
+#collector-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.87rem;
+  line-height: 1.45;
+  text-align: left;
+  font-variant-numeric: tabular-nums;
+}
+
+#collector-table :is(th, td) {
+  padding: 14px 8px;
+  border-bottom: 1px solid var(--line);
+}
+
+#collector-table thead th {
+  padding-block: 0;
+  background: var(--surface-soft);
+  font-size: 0.81rem;
+}
+
+#collector-table thead button {
+  text-align: left;
+  justify-content: start;
+  gap: 4px;
+}
+
+#collector-table thead button::after { content: "↕"; }
+#collector-table [aria-sort="ascending"] button::after { content: "↑"; }
+#collector-table [aria-sort="descending"] button::after { content: "↓"; }
+#collector-table [aria-sort] button { color: var(--brand-dark); }
+#collector-table .text-button { text-align: inherit; overflow-wrap: anywhere; }
+.health-healthy { background: var(--brand-soft); color: var(--brand-dark); }
+.health-delayed { background: #fff1d6; color: #83410b; }
+.health-failed { background: #fce8e6; color: var(--danger-dark); }
+
+#incident-dialog {
+  width: min(100% - 24px, 510px);
+  max-width: calc(100% - 24px);
+  padding: clamp(18px, 4vw, 30px);
+  color: var(--ink);
+  background: var(--surface);
+  border-radius: var(--radius);
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow);
+  overflow-wrap: anywhere;
+  line-height: 1.5;
+}
+
+#incident-dialog::backdrop {
+  background: rgb(23 47 42 / 45%);
+}
+
+#incident-fields {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin: 20px 0;
+}
+
+#incident-fields dd {
+  margin: 4px 0 0;
+  font-size: 0.94rem;
+  font-weight: 600;
+}
+
+#retry-confirmation {
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+
+#retry-confirmation p {
+  margin: 0 0 10px;
+}
+
+#retry-confirmation button {
+  margin: 4px 0;
+}
+
+/* Keep the incident ID and the confirmation together on short screens. */
+#incident-fields:has(+ #retry-confirmation:not([hidden])),
+#retry-confirmation:not([hidden]) + .admin-actions {
+  display: none;
+}
+
+.mobile-sort {
+  display: none;
+}
+
+@media (min-width: 1160px) {
+  .admin-container:has(#collector-health:not([hidden])) {
+    width: min(100% - 32px, 1440px);
+    padding-inline: clamp(24px, 2.4vw, 42px);
+  }
+}
+
+@media (max-width: 1159px) {
+  #health-summary {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .mobile-sort {
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .mobile-sort label { margin: 0; }
+
+  #collector-table { display: block; }
+
+  #collector-table thead { display: none; }
+
+  #collector-table tbody {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 315px), 1fr));
+    gap: 12px;
+    margin-top: 16px;
+  }
+
+  #collector-table tbody tr {
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    overflow: hidden;
+  }
+
+  #collector-table tbody th {
+    display: block;
+    background: var(--surface-soft);
+    padding: 10px;
+    font-size: 1rem;
+  }
+
+  #collector-table td {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr);
+    justify-items: end;
+    align-items: baseline;
+    gap: 8px;
+    padding: 9px 10px;
+    text-align: right;
+    overflow-wrap: anywhere;
+  }
+
+  #collector-table td::before {
+    content: attr(data-label);
+    justify-self: start;
+    font-weight: 600;
+    color: var(--muted);
+    text-align: left;
+  }
+
+  #collector-table td:last-child { border: 0; }
+}
+
+@media (max-width: 620px) {
+  #health-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #admin-sections button { font-size: 0.92rem; }
+  .mobile-sort { grid-template-columns: minmax(0, 1fr); }
+  #collector-table td { font-size: 0.83rem; }
+  #incident-dialog { padding: 16px; }
+  #incident-fields { gap: 12px 8px; margin: 16px 0; }
+  #incident-fields dt { font-size: 0.8rem; }
+  #incident-fields dd { line-height: 1.4; }
+}

@@ -38,6 +38,18 @@ resource "aws_apigatewayv2_route" "watchlist_login" {
   target    = "integrations/${aws_apigatewayv2_integration.watchlist_lambda.id}"
 }
 
+resource "aws_apigatewayv2_route" "watchlist_me" {
+  api_id    = aws_apigatewayv2_api.watchlist.id
+  route_key = "GET /me"
+  target    = "integrations/${aws_apigatewayv2_integration.watchlist_lambda.id}"
+}
+
+resource "aws_apigatewayv2_route" "watchlist_admin_users" {
+  api_id    = aws_apigatewayv2_api.watchlist.id
+  route_key = "POST /admin/users"
+  target    = "integrations/${aws_apigatewayv2_integration.watchlist_lambda.id}"
+}
+
 resource "aws_apigatewayv2_route" "watchlist_verify_email" {
   api_id    = aws_apigatewayv2_api.watchlist.id
   route_key = "POST /verify-email"

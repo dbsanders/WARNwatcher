@@ -232,18 +232,17 @@ resource "aws_iam_role" "scheduler_invoke" {
   tags               = local.tags
 }
 
-data "aws_iam_policy_document" "scheduler_invoke_policy" {
-  statement {
-    actions = ["lambda:InvokeFunction"]
-    resources = [
-      aws_lambda_function.ingest.arn,
-      aws_lambda_function.monthly_digest.arn
-    ]
-  }
-}
-
+# Resolve the two ARNs at plan time. Deferring a policy-document data
+# read on Lambda code updates can mask a permission change until apply.
 resource "aws_iam_role_policy" "scheduler_invoke_policy" {
-  name   = "${var.project_name}-scheduler-invoke-policy"
-  role   = aws_iam_role.scheduler_invoke.id
-  policy = data.aws_iam_policy_document.scheduler_invoke_policy.json
+  name = "${var.project_name}-scheduler-invoke-policy"
+  role = aws_iam_role.scheduler_invoke.id
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Effect   = "Allow"
+      Action   = "lambda:InvokeFunction"
+      Resource = [aws_lambda_function.monthly_digest.arn, aws_lambda_function.ingest.arn]
+    }]
+  })
 }

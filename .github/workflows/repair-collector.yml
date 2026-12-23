@@ -1,0 +1,237 @@
+name: Collector repair
+on:
+  workflow_dispatch:
+    inputs:
+      incident_id:
+        description: Active incident ID
+        type: string
+        required: true
+      state:
+        description: Two-letter state
+        type: choice
+        options: [CA, NC]
+        required: true
+      collector_id:
+        description: Reviewed collector identifier
+        type: choice
+        options: [ca_xlsx, nc_csv]
+        required: true
+      failure_category:
+        description: Confirmed failure class
+        type: choice
+        options: [MISSING_REQUIRED_COLUMNS, SCHEMA_CHANGED]
+        required: true
+      evidence_id:
+        description: Single-use reservation reference
+        type: string
+        required: true
+
+permissions: {}
+env:
+  REPAIR_ENABLED: ${{ vars.COLLECTOR_REPAIR_ENABLED }}
+  DISPATCH_BOT: ${{ vars.COLLECTOR_DISPATCH_BOT }}
+  PIP_DISABLE_PIP_VERSION_CHECK: '1'
+  PYTHONDONTWRITEBYTECODE: '1'
+
+jobs:
+  authorize:
+    if: >-
+      github.repository == 'dbsanders/WARNwatcher' && github.ref == 'refs/heads/main' &&
+      github.event_name == 'workflow_dispatch' && github.run_attempt == 1 &&
+      vars.COLLECTOR_REPAIR_ENABLED == 'true' &&
+      (github.actor == 'dbsanders' || github.actor == vars.COLLECTOR_DISPATCH_BOT)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    environment: collector-bridge
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      EXPECTED_AWS_ACCOUNT: ${{ vars.COLLECTOR_AWS_ACCOUNT_ID }}
+      BRIDGE_ARN: ${{ vars.COLLECTOR_BRIDGE_ARN }}
+    outputs:
+      pair: ${{ steps.claim.outputs.pair }}
+      deadline: ${{ steps.claim.outputs.deadline }}
+      issued: ${{ steps.claim.outputs.issued }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
+        with:
+          aws-region: us-west-2
+          role-to-assume: ${{ vars.COLLECTOR_REPAIR_ROLE_ARN }}
+          allowed-account-ids: ${{ vars.COLLECTOR_AWS_ACCOUNT_ID }}
+          role-session-name: collector-${{ github.run_id }}
+          role-duration-seconds: 900
+          retry-max-attempts: 2
+          mask-aws-account-id: true
+          aws-profile: warnwatcher-collector-bridge
+          output-env-credentials: false
+      - id: claim
+        name: Claim the current incident and request catalog labels only
+        run: python3 -IB scripts/repair/workflow.py start
+
+  propose:
+    needs: authorize
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    environment: collector-model
+    permissions:
+      contents: read
+    outputs:
+      proposal: ${{ steps.meter.outputs.proposal }}
+      reason: ${{ steps.meter.outputs.reason }}
+      usage: ${{ steps.meter.outputs.usage }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.11'
+      - run: |
+          python -m pip install --only-binary=:all: -r lambda/ingest/requirements.txt
+      - name: Verify sanitized structure and active reservation deadline
+        env:
+          PAIR: ${{ needs.authorize.outputs.pair }}
+          DEADLINE: ${{ needs.authorize.outputs.deadline }}
+          ISSUED: ${{ needs.authorize.outputs.issued }}
+        run: python -IB scripts/repair/workflow.py prompt
+      - uses: openai/codex-action@72a8252ca7bc8723ad872daa57b92783c378dc11 # v1.16
+        id: agent
+        timeout-minutes: 6
+        with:
+          openai-api-key: ${{ secrets.COLLECTOR_OPENAI_API_KEY }}
+          codex-version: '0.179.0'
+          model: ${{ vars.COLLECTOR_MODEL || 'gpt-5.4-mini' }}
+          effort: ${{ vars.COLLECTOR_EFFORT || 'low' }}
+          codex-home: ${{ runner.temp }}/collector-codex
+          prompt-file: .github/codex/repair-collector.md
+          output-schema-file: .github/codex/repair-collector.schema.json
+          safety-strategy: drop-sudo
+          sandbox: read-only
+          allow-bot-users: ${{ vars.COLLECTOR_DISPATCH_BOT }}
+      - id: meter
+        if: always()
+        name: Project one bounded outcome and numeric usage counters
+        env:
+          MODEL_RESULT: ${{ steps.agent.outputs.final-message }}
+          INPUT_COST: ${{ vars.COLLECTOR_INPUT_USD_PER_MILLION }}
+          OUTPUT_COST: ${{ vars.COLLECTOR_OUTPUT_USD_PER_MILLION }}
+        run: python -IB scripts/repair/workflow.py usage
+
+  validate:
+    needs: [authorize, propose]
+    if: needs.propose.outputs.proposal != ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      verified: ${{ steps.gate.outputs.verified }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.11'
+      - run: |
+          python -m pip install --only-binary=:all: -r scripts/requirements-dev.txt
+      - id: gate
+        name: Rebuild one JSON mapping and its synthetic fixture in a fresh checkout
+        env:
+          PAIR: ${{ needs.authorize.outputs.pair }}
+          PROPOSAL: ${{ needs.propose.outputs.proposal }}
+        run: python -IB scripts/repair/workflow.py validate
+      - name: Run the offline collector and application suites
+        run: |
+          python -B -m unittest discover -s scripts -p 'test_*.py'
+          python -B scripts/test_parse_ca.py
+          node --test scripts/test_company_list.cjs
+
+  publish:
+    needs: [authorize, propose, validate]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    environment: collector-publish
+    permissions:
+      contents: read
+      id-token: write
+    outputs:
+      number: ${{ steps.draft.outputs.number }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
+        with:
+          aws-region: us-west-2
+          role-to-assume: ${{ vars.COLLECTOR_REPAIR_ROLE_ARN }}
+          allowed-account-ids: ${{ vars.COLLECTOR_AWS_ACCOUNT_ID }}
+          role-session-name: collector-${{ github.run_id }}
+          role-duration-seconds: 900
+          retry-max-attempts: 2
+          mask-aws-account-id: true
+          aws-profile: warnwatcher-collector-bridge
+          output-env-credentials: false
+      - name: Mint a repository-scoped publisher token
+        id: publisher
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+        with:
+          client-id: ${{ vars.COLLECTOR_PUBLISH_CLIENT_ID }}
+          private-key: ${{ secrets.COLLECTOR_PUBLISH_PRIVATE_KEY }}
+          repositories: WARNwatcher
+          permission-contents: write
+          permission-pull-requests: write
+      - id: draft
+        name: Recheck eligibility and the exact diff before creating a draft
+        env:
+          EXPECTED_AWS_ACCOUNT: ${{ vars.COLLECTOR_AWS_ACCOUNT_ID }}
+          BRIDGE_ARN: ${{ vars.COLLECTOR_BRIDGE_ARN }}
+          VERIFIED: ${{ needs.validate.outputs.verified }}
+          USAGE: ${{ needs.propose.outputs.usage }}
+          PUBLISH_TOKEN: ${{ steps.publisher.outputs.token }}
+        run: python3 -IB scripts/repair/workflow.py publish
+
+  report:
+    needs: [authorize, propose, validate, publish]
+    if: always() && needs.authorize.result == 'success'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    environment: collector-bridge
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      EXPECTED_AWS_ACCOUNT: ${{ vars.COLLECTOR_AWS_ACCOUNT_ID }}
+      BRIDGE_ARN: ${{ vars.COLLECTOR_BRIDGE_ARN }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
+        with:
+          aws-region: us-west-2
+          role-to-assume: ${{ vars.COLLECTOR_REPAIR_ROLE_ARN }}
+          allowed-account-ids: ${{ vars.COLLECTOR_AWS_ACCOUNT_ID }}
+          role-session-name: collector-${{ github.run_id }}
+          role-duration-seconds: 900
+          retry-max-attempts: 2
+          mask-aws-account-id: true
+          aws-profile: warnwatcher-collector-bridge
+          output-env-credentials: false
+      - name: Report the draft number or escalate a failed attempt
+        env:
+          USAGE: ${{ needs.propose.outputs.usage }}
+          PROPOSE_STATUS: ${{ needs.propose.result }}
+          PROPOSAL_REASON: ${{ needs.propose.outputs.reason }}
+          VALIDATE_STATUS: ${{ needs.validate.result }}
+          PR_NUMBER: ${{ needs.publish.outputs.number }}
+        run: python3 -IB scripts/repair/workflow.py result

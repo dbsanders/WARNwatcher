@@ -1,0 +1,28 @@
+# Review docs/collector-repair.md first. Merge intended values into the
+# ignored collector.auto.tfvars after review. No keys or secrets belong here.
+# Keep existing administrator, shadow-collection and alert settings separate.
+enable_collector_incidents     = false
+enable_collector_notifications = false
+collector_notification_emails  = []
+
+enable_automated_repair    = false
+automated_repair_states    = []
+automated_repair_dry_run   = true
+automated_repair_max_daily = 5
+automated_repair_limits = {
+  max_attempts   = 2
+  concurrent     = 2
+  minutes        = 20
+  cooldown_hours = 6
+  max_bytes      = 4096
+}
+collector_incident_thresholds = {
+  default = { failures = 3, structural = 1, grace_minutes = 120 }
+  # NC = { drop_percent = 15, required_fields = ["source_notice_number"] }
+}
+
+# Supply only identifiers after verifying the repository and target account.
+# The dispatch App's key material must live outside Terraform and Git.
+collector_dispatch_secret_arn      = ""
+collector_github_oidc_provider_arn = ""
+collector_github_repository_id     = ""

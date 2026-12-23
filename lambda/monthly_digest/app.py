@@ -105,11 +105,10 @@ def handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
         try:
             send_digest(email, companies)
             sent_count += 1
-            logger.info("monthly_digest sent email=%s companies=%s", email, len(companies))
         except ClientError as exc:
             failed_count += 1
             error_code = exc.response.get("Error", {}).get("Code", "send_failed")
-            logger.exception("monthly_digest failed email=%s code=%s", email, error_code)
+            logger.warning("monthly_digest failed code=%s", error_code)
 
     result = {
         "status": "ok" if failed_count == 0 else "partial_failure",

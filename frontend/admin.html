@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#075946" />
+    <meta name="robots" content="noindex,nofollow" />
+    <meta name="referrer" content="no-referrer" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'; connect-src 'self' https://api.warnwatcher.com" />
+    <title>Administration · WARNwatcher</title>
+    <link rel="icon" href="./mark.svg" />
+    <link rel="stylesheet" href="./styles.css" />
+    <link rel="stylesheet" href="./admin.css" />
+  </head>
+  <body>
+    <main class="container admin-container">
+      <header class="page-header">
+        <a class="brand" href="./index.html" aria-label="WARNwatcher home">
+          <span class="brand-mark" aria-hidden="true"></span>
+          <span class="brand-name">WARN<span>watcher</span></span>
+        </a>
+        <h1>Administration</h1>
+        <p>Review account signups and collector health. All times are UTC.</p>
+      </header>
+      <p class="demo-note" data-demo hidden>Local demo · Sample records only.</p>
+
+      <div class="account-bar">
+        <p id="auth-summary"></p>
+        <button id="logout" type="button" class="secondary">Log out</button>
+      </div>
+
+      <div id="admin-sections" role="group" aria-label="Administration views" hidden>
+        <button type="button" id="show-users" aria-pressed="true" aria-controls="admin-users">Account signups</button>
+        <button type="button" id="show-collectors" aria-pressed="false" aria-controls="collector-health">Collector health</button>
+      </div>
+      <nav class="admin-actions" aria-label="Account navigation">
+        <a href="./subscriptions.html">Manage watches</a>
+        <button type="button" class="secondary" id="refresh" hidden>Refresh list</button>
+        <button type="button" class="secondary" id="refresh-health" hidden>Refresh health</button>
+      </nav>
+
+      <p id="status" role="status" aria-live="polite" tabindex="-1"></p>
+      <table id="admin-users" role="table" aria-label="Registered accounts" hidden>
+        <thead role="rowgroup">
+          <tr role="row">
+            <th scope="col" role="columnheader">Email</th>
+            <th scope="col" role="columnheader">Role</th>
+            <th scope="col" role="columnheader">Signed up</th>
+            <th scope="col" role="columnheader">Email verification</th>
+            <th scope="col" role="columnheader">Companies</th>
+          </tr>
+        </thead>
+        <tbody role="rowgroup"></tbody>
+      </table>
+      <nav class="admin-actions" id="pagination" aria-label="Account pages" hidden>
+        <button id="previous" type="button" class="secondary">Previous</button>
+        <span id="page-number" aria-current="page"></span>
+        <button id="next" type="button">Next</button>
+      </nav>
+
+      <section id="collector-health" aria-labelledby="show-collectors" hidden>
+        <dl id="health-summary" hidden></dl>
+        <div id="collector-results" hidden>
+          <div class="mobile-sort">
+            <label for="health-sort">Sort by</label>
+            <select id="health-sort"></select>
+            <button type="button" id="health-direction" class="secondary">Ascending</button>
+          </div>
+          <table id="collector-table" role="table" aria-label="Collector health">
+            <thead role="rowgroup"><tr role="row"></tr></thead>
+            <tbody role="rowgroup"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <dialog id="incident-dialog" aria-labelledby="incident-title">
+        <h2 id="incident-title"></h2>
+        <p id="incident-message" role="status"></p>
+        <dl id="incident-fields"></dl>
+        <div id="retry-confirmation" hidden>
+          <p id="retry-description"></p>
+          <button type="button" id="confirm-retry" aria-describedby="retry-description">Request retry</button>
+          <button type="button" class="secondary" id="cancel-retry">Cancel</button>
+        </div>
+        <div class="admin-actions">
+          <button type="button" class="secondary" id="close-incident" autofocus>Close</button>
+          <button type="button" id="retry-repair" hidden>Retry repair</button>
+        </div>
+      </dialog>
+    </main>
+
+    <footer class="site-footer">
+      <nav aria-label="Legal">
+        <a href="./privacy.html">Privacy Policy</a>
+        <a href="./terms.html">Terms of Use</a>
+      </nav>
+    </footer>
+
+    <script src="./shared.js"></script>
+    <script src="./session.js"></script>
+    <script src="./admin-collectors.js"></script>
+    <script src="./admin.js"></script>
+  </body>
+</html>

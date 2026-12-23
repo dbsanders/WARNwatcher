@@ -1,5 +1,4 @@
 const statusEl = document.getElementById("status");
-const apiBase = localStorage.getItem("warnwatcher_api_base") || "https://api.warnwatcher.com";
 const verificationToken = new URLSearchParams(window.location.search).get("token") || "";
 
 async function verifyEmail() {
@@ -24,7 +23,7 @@ async function verifyEmail() {
     localStorage.setItem("warnwatcher_auth_email", String(body.email || ""));
     statusEl.textContent = "Email verified. Signing you in...";
     window.setTimeout(() => {
-      window.location.href = "./index.html";
+      window.location.href = "./watch.html";
     }, 500);
   } catch (_err) {
     statusEl.textContent = "Network error. Try opening the link again.";

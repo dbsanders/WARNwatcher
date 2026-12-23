@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#075946" />
+    <meta name="robots" content="noindex,nofollow" />
+    <meta name="referrer" content="no-referrer" />
+    <title>Create a company watch · WARNwatcher</title>
+    <link rel="icon" href="./mark.svg" />
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <main class="container">
+      <header class="page-header">
+        <a class="brand" href="./index.html" aria-label="WARNwatcher home">
+          <span class="brand-mark" aria-hidden="true"></span>
+          <span class="brand-name">WARN<span>watcher</span></span>
+        </a>
+        <h1>Create a company watch</h1>
+        <p>Watch up to five companies for free. Each company counts once, regardless of how many states you follow.</p>
+      </header>
+      <p class="demo-note" data-demo hidden>Local demo · Try Family Dollar for a past site closure or Lowe’s for a layoff. No email is sent.</p>
+
+      <div class="account-bar">
+        <p id="auth-summary"></p>
+        <button id="logout" type="button" class="secondary">Log out</button>
+      </div>
+
+      <form method="post" id="subscribe-form">
+        <label for="company">Company name</label>
+        <input id="company" name="company" type="text" autocomplete="organization" placeholder="e.g. Lowe’s Companies, Inc." required />
+        <div>
+          <label for="state">State</label>
+          <select id="state" name="state" aria-describedby="state-hint">
+            <option value="ALL">All monitored states</option>
+          </select>
+          <p id="state-hint" class="field-hint">Choose all monitored states to include new states as coverage expands. <a href="./coverage.html">Review state coverage</a></p>
+        </div>
+        <div>
+          <label for="min-employees">Minimum employees affected</label>
+          <input id="min-employees" name="min_employees" type="number" inputmode="numeric" min="0" value="0" aria-describedby="count-hint" />
+          <p id="count-hint" class="field-hint">Use 0 to include unknown counts.</p>
+        </div>
+        <button type="submit">Create watch</button>
+      </form>
+
+      <p id="status" role="status" aria-live="polite"></p>
+
+      <section class="panel" id="preview" aria-labelledby="preview-title" hidden>
+        <h2 id="preview-title">Past matches</h2>
+        <div id="past-matches"></div>
+      </section>
+
+      <button id="demo-alert" type="button" hidden>Preview test email</button>
+      <article class="panel" id="demo-inbox" tabindex="-1" hidden>
+        <p class="field-hint">Local inbox · Simulated alert</p>
+        <h2 id="demo-subject"></h2>
+        <div id="demo-body"></div>
+      </article>
+
+      <nav class="quick-links" aria-label="Watchlist navigation">
+        <a class="quick-link" href="./subscriptions.html">Manage watches<small>Edit, pause, or delete existing subscriptions.</small></a>
+        <a class="quick-link" href="./notices.html">Browse WARN notices<small>Review filings and worksite details.</small></a>
+        <a class="quick-link" href="./check.html">Check a company list<small>Review past matches and import selected watches.</small></a>
+      </nav>
+
+      <p class="footer-note"><a href="./forgot-password.html">Change or reset your password</a></p>
+    </main>
+
+    <footer class="site-footer">
+      <nav aria-label="Legal">
+        <a href="./privacy.html">Privacy Policy</a>
+        <a href="./terms.html">Terms of Use</a>
+      </nav>
+    </footer>
+
+    <script src="./shared.js"></script>
+    <script src="./session.js"></script>
+    <script src="./filings.js"></script>
+    <script src="./app.js"></script>
+  </body>
+</html>

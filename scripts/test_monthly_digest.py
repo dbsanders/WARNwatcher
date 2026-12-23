@@ -23,17 +23,19 @@ fake_boto3.client = Mock(return_value=fake_ses)
 fake_botocore = types.ModuleType("botocore")
 fake_exceptions = types.ModuleType("botocore.exceptions")
 fake_exceptions.ClientError = FakeClientError
-sys.modules["boto3"] = fake_boto3
-sys.modules["botocore"] = fake_botocore
-sys.modules["botocore.exceptions"] = fake_exceptions
-os.environ["WATCHLISTS_TABLE"] = "watchlists"
-os.environ["ALERT_SENDER_EMAIL"] = "alerts@example.com"
-
-module_path = Path(__file__).resolve().parents[1] / "lambda" / "monthly_digest" / "app.py"
-spec = importlib.util.spec_from_file_location("monthly_digest_app", module_path)
-app = importlib.util.module_from_spec(spec)
-assert spec.loader
-spec.loader.exec_module(app)
+with patch.dict(sys.modules, {
+    "boto3": fake_boto3,
+    "botocore": fake_botocore,
+    "botocore.exceptions": fake_exceptions,
+}), patch.dict(os.environ, {
+    "WATCHLISTS_TABLE": "watchlists",
+    "ALERT_SENDER_EMAIL": "alerts@example.com",
+}):
+    module_path = Path(__file__).resolve().parents[1] / "lambda" / "monthly_digest" / "app.py"
+    spec = importlib.util.spec_from_file_location("monthly_digest_app", module_path)
+    app = importlib.util.module_from_spec(spec)
+    assert spec.loader
+    spec.loader.exec_module(app)
 
 
 class MonthlyDigestTests(unittest.TestCase):
@@ -88,6 +90,8 @@ class MonthlyDigestTests(unittest.TestCase):
 
         self.assertEqual(2, result["sent_count"])
         self.assertEqual(2, fake_ses.send_email.call_count)
+        for call in fake_ses.send_email.call_args_list:
+            self.assertEqual("alerts@example.com", call.kwargs["Source"])
         first_message = fake_ses.send_email.call_args_list[0].kwargs["Message"]
         self.assertIn("- Acme", first_message["Body"]["Text"]["Data"])
         self.assertIn("- Northwind", first_message["Body"]["Text"]["Data"])

@@ -1,0 +1,273 @@
+{
+  "jurisdictions": [
+    {
+      "code": "AL",
+      "name": "Alabama",
+      "status": "research"
+    },
+    {
+      "code": "AK",
+      "name": "Alaska",
+      "status": "research"
+    },
+    {
+      "code": "AZ",
+      "name": "Arizona",
+      "status": "research"
+    },
+    {
+      "code": "AR",
+      "name": "Arkansas",
+      "status": "research"
+    },
+    {
+      "code": "CA",
+      "name": "California",
+      "status": "unverified",
+      "last_attempt": null,
+      "last_success": null,
+      "last_change": null,
+      "newest_notice_date": null,
+      "coverage_start": null,
+      "source_url": "https://edd.ca.gov/warn",
+      "cadence": "Tue and Thu at 9:15 AM Pacific"
+    },
+    {
+      "code": "CO",
+      "name": "Colorado",
+      "status": "research"
+    },
+    {
+      "code": "CT",
+      "name": "Connecticut",
+      "status": "research"
+    },
+    {
+      "code": "DE",
+      "name": "Delaware",
+      "status": "research"
+    },
+    {
+      "code": "DC",
+      "name": "District of Columbia",
+      "status": "research"
+    },
+    {
+      "code": "FL",
+      "name": "Florida",
+      "status": "research"
+    },
+    {
+      "code": "GA",
+      "name": "Georgia",
+      "status": "research"
+    },
+    {
+      "code": "HI",
+      "name": "Hawaii",
+      "status": "research"
+    },
+    {
+      "code": "ID",
+      "name": "Idaho",
+      "status": "research"
+    },
+    {
+      "code": "IL",
+      "name": "Illinois",
+      "status": "research"
+    },
+    {
+      "code": "IN",
+      "name": "Indiana",
+      "status": "research"
+    },
+    {
+      "code": "IA",
+      "name": "Iowa",
+      "status": "research"
+    },
+    {
+      "code": "KS",
+      "name": "Kansas",
+      "status": "research"
+    },
+    {
+      "code": "KY",
+      "name": "Kentucky",
+      "status": "research"
+    },
+    {
+      "code": "LA",
+      "name": "Louisiana",
+      "status": "research"
+    },
+    {
+      "code": "ME",
+      "name": "Maine",
+      "status": "research"
+    },
+    {
+      "code": "MD",
+      "name": "Maryland",
+      "status": "research"
+    },
+    {
+      "code": "MA",
+      "name": "Massachusetts",
+      "status": "research"
+    },
+    {
+      "code": "MI",
+      "name": "Michigan",
+      "status": "research"
+    },
+    {
+      "code": "MN",
+      "name": "Minnesota",
+      "status": "research"
+    },
+    {
+      "code": "MS",
+      "name": "Mississippi",
+      "status": "research"
+    },
+    {
+      "code": "MO",
+      "name": "Missouri",
+      "status": "research"
+    },
+    {
+      "code": "MT",
+      "name": "Montana",
+      "status": "research"
+    },
+    {
+      "code": "NE",
+      "name": "Nebraska",
+      "status": "research"
+    },
+    {
+      "code": "NV",
+      "name": "Nevada",
+      "status": "research"
+    },
+    {
+      "code": "NH",
+      "name": "New Hampshire",
+      "status": "research"
+    },
+    {
+      "code": "NJ",
+      "name": "New Jersey",
+      "status": "research"
+    },
+    {
+      "code": "NM",
+      "name": "New Mexico",
+      "status": "research"
+    },
+    {
+      "code": "NY",
+      "name": "New York",
+      "status": "research"
+    },
+    {
+      "code": "NC",
+      "name": "North Carolina",
+      "status": "unverified",
+      "last_attempt": null,
+      "last_success": null,
+      "last_change": null,
+      "newest_notice_date": null,
+      "coverage_start": null,
+      "source_url": "https://www.commerce.nc.gov/data-tools-reports/labor-market-data-tools/workforce-warn-reports",
+      "cadence": "Daily at 10 AM Eastern"
+    },
+    {
+      "code": "ND",
+      "name": "North Dakota",
+      "status": "research"
+    },
+    {
+      "code": "OH",
+      "name": "Ohio",
+      "status": "research"
+    },
+    {
+      "code": "OK",
+      "name": "Oklahoma",
+      "status": "research"
+    },
+    {
+      "code": "OR",
+      "name": "Oregon",
+      "status": "research"
+    },
+    {
+      "code": "PA",
+      "name": "Pennsylvania",
+      "status": "research"
+    },
+    {
+      "code": "RI",
+      "name": "Rhode Island",
+      "status": "research"
+    },
+    {
+      "code": "SC",
+      "name": "South Carolina",
+      "status": "research"
+    },
+    {
+      "code": "SD",
+      "name": "South Dakota",
+      "status": "research"
+    },
+    {
+      "code": "TN",
+      "name": "Tennessee",
+      "status": "research"
+    },
+    {
+      "code": "TX",
+      "name": "Texas",
+      "status": "research"
+    },
+    {
+      "code": "UT",
+      "name": "Utah",
+      "status": "research"
+    },
+    {
+      "code": "VT",
+      "name": "Vermont",
+      "status": "research"
+    },
+    {
+      "code": "VA",
+      "name": "Virginia",
+      "status": "research"
+    },
+    {
+      "code": "WA",
+      "name": "Washington",
+      "status": "research"
+    },
+    {
+      "code": "WV",
+      "name": "West Virginia",
+      "status": "research"
+    },
+    {
+      "code": "WI",
+      "name": "Wisconsin",
+      "status": "research"
+    },
+    {
+      "code": "WY",
+      "name": "Wyoming",
+      "status": "research"
+    }
+  ]
+}

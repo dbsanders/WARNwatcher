@@ -1,0 +1,64 @@
+{
+  "as_of": "2026-12-22T17:00:00+00:00",
+  "notices": [
+    {
+      "state": "NC",
+      "notice_id": "NC-202600014",
+      "source_notice_number": "202600014",
+      "company": "Lowe's Companies, Inc.",
+      "notice_date": "2026-02-13",
+      "received_date": "2026-02-13",
+      "effective_date": "2026-05-01",
+      "notice_type": "Layoff",
+      "layoff_type": "Permanent",
+      "employees_affected": 227,
+      "count_scope": "site",
+      "status": "filed",
+      "revision": 1,
+      "source_url": "https://www.commerce.nc.gov/data-tools-reports/labor-market-data-tools/workforce-warn-reports/report-workforce-warn-summary-list-2026",
+      "worksites": [
+        {
+          "city": "Charlotte",
+          "county": "Mecklenburg County",
+          "address": "100 W Worthington Avenue",
+          "employees_affected": 49,
+          "effective_date": "2026-05-01"
+        },
+        {
+          "city": "Mooresville",
+          "county": "Iredell County",
+          "address": "1000 Lowe's Boulevard",
+          "employees_affected": 178,
+          "effective_date": "2026-05-01"
+        }
+      ],
+      "notice_label": "Permanent layoff"
+    },
+    {
+      "state": "NC",
+      "notice_id": "NC-202600024",
+      "source_notice_number": "202600024",
+      "company": "Family Dollar",
+      "notice_date": "2026-03-16",
+      "received_date": "2026-03-16",
+      "effective_date": "2026-08-12",
+      "notice_type": "Closure",
+      "layoff_type": "Permanent",
+      "employees_affected": 373,
+      "count_scope": "site",
+      "status": "filed",
+      "revision": 1,
+      "source_url": "https://www.commerce.nc.gov/data-tools-reports/labor-market-data-tools/workforce-warn-reports/report-workforce-warn-summary-list-2026",
+      "worksites": [
+        {
+          "city": "Matthews",
+          "county": "Mecklenburg County",
+          "address": "10401 Monroe Road",
+          "employees_affected": 373,
+          "effective_date": "2026-08-12"
+        }
+      ],
+      "notice_label": "Permanent site closure"
+    }
+  ]
+}

@@ -118,6 +118,7 @@ with patch.dict(sys.modules, {
     "WEB_APP_BASE_URL": "https://example.com",
 }):
     module_path = Path(__file__).resolve().parents[1] / "lambda" / "watchlist_api" / "app.py"
+    sys.path.insert(0, str(module_path.parents[1]))
     spec = importlib.util.spec_from_file_location("watchlist_api_rate_test", module_path)
     app = importlib.util.module_from_spec(spec)
     assert spec.loader
@@ -193,6 +194,18 @@ class AuthRateLimitTests(unittest.TestCase):
         self.assertIn("if that unverified account exists", blocked["body"])
         self.assertEqual(3, send_email.call_count)
         self.assertEqual(3, users_table.get_item.call_count)
+
+    def test_reset_send_failures_log_only_a_safe_category(self):
+        email = "person@example.com"
+        users_table.get_item.return_value = {"Item": {"email_verified": True}}
+        for exc, category in ((FakeClientError("MessageRejected"), "MessageRejected"),
+                              (FakeClientError(email), "OtherServiceError"),
+                              (FakeBotoCoreError("secret link"), "TransportError")):
+            with patch.object(app, "send_password_reset_email", side_effect=exc), redirect_stdout(io.StringIO()) as logs:
+                result = app.handler(event("/forgot-password", {"email": email}), None)
+            self.assertEqual(500, result["statusCode"])
+            self.assertEqual({"message": "failed to send reset email"}, json.loads(result["body"]))
+            self.assertEqual({"event": "reset_email_failed", "code": category}, json.loads(logs.getvalue()))
 
     def test_email_source_budget_is_shared_across_email_routes(self):
         request = event("/signup", {"email": "person@example.com", "password": "password123"})

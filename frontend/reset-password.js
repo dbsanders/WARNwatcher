@@ -1,7 +1,6 @@
 const form = document.getElementById("reset-password-form");
 const statusEl = document.getElementById("status");
 
-const apiBase = localStorage.getItem("warnwatcher_api_base") || "https://api.warnwatcher.com";
 const params = new URLSearchParams(window.location.search);
 const token = params.get("token") || "";
 

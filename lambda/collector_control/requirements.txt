@@ -1,0 +1,2 @@
+-r ../ingest/requirements.txt
+cryptography==51.0.1

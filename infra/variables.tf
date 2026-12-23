@@ -18,8 +18,14 @@ variable "expected_account_id" {
 
 variable "alert_sender_email" {
   type        = string
-  description = "SES verified sender email."
-  default     = "bret@warnwatcher.com"
+  description = "SES sender for WARN matches and monthly subscription digests."
+  default     = "alerts@warnwatcher.com"
+}
+
+variable "account_sender_email" {
+  type        = string
+  description = "SES sender for email verification and password resets."
+  default     = "support@warnwatcher.com"
 }
 
 variable "default_alert_recipient_email" {
@@ -30,8 +36,8 @@ variable "default_alert_recipient_email" {
 
 variable "schedule_expression" {
   type        = string
-  description = "EventBridge Scheduler expression."
-  default     = "cron(15 9 ? * TUE,THU *)"
+  description = "Optional override for the California schedule in schedules.json."
+  default     = null
 }
 
 variable "monthly_digest_schedule_expression" {

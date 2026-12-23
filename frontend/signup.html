@@ -3,20 +3,24 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="theme-color" content="#2457d6" />
+    <meta name="theme-color" content="#075946" />
+    <meta name="robots" content="noindex,nofollow" />
+    <meta name="referrer" content="no-referrer" />
     <title>Sign in · WARNwatcher</title>
+    <link rel="icon" href="./mark.svg" />
     <link rel="stylesheet" href="./styles.css" />
   </head>
   <body>
     <main class="container">
       <header class="page-header">
         <a class="brand" href="./index.html" aria-label="WARNwatcher home">
-          <span class="brand-mark" aria-hidden="true">W</span>
+          <span class="brand-mark" aria-hidden="true"></span>
           <span class="brand-name">WARN<span>watcher</span></span>
         </a>
         <h1>Watch the companies that matter</h1>
         <p>Sign in to manage your watches, or create a free account to get started.</p>
       </header>
+      <p class="demo-note" data-demo hidden>Local demo · Use test credentials only. No email is sent.</p>
 
       <div class="auth-tabs" role="tablist" aria-label="Account access">
         <button class="auth-tab" id="login-tab" type="button" role="tab" aria-selected="true" aria-controls="login-panel">Sign in</button>
@@ -25,7 +29,7 @@
 
       <section class="panel" id="login-panel" role="tabpanel" aria-labelledby="login-tab">
         <h2>Welcome back</h2>
-        <form id="login-form">
+        <form method="post" id="login-form">
           <label for="login-email">Email address</label>
           <input id="login-email" name="email" type="email" autocomplete="email" placeholder="you@example.com" required />
 
@@ -40,7 +44,7 @@
 
       <section class="panel" id="signup-panel" role="tabpanel" aria-labelledby="signup-tab" hidden>
         <h2>Create your account</h2>
-        <form id="signup-form">
+        <form method="post" id="signup-form">
           <label for="signup-email">Email address</label>
           <input id="signup-email" name="email" type="email" autocomplete="email" placeholder="you@example.com" required />
 
@@ -55,6 +59,14 @@
       <p id="status" role="status" aria-live="polite"></p>
     </main>
 
+    <footer class="site-footer">
+      <nav aria-label="Legal">
+        <a href="./privacy.html">Privacy Policy</a>
+        <a href="./terms.html">Terms of Use</a>
+      </nav>
+    </footer>
+
+    <script src="./shared.js"></script>
     <script src="./signup.js"></script>
   </body>
 </html>

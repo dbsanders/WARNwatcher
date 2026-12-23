@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#075946" />
+    <title>WARN notice coverage by state and source checks · WARNwatcher</title>
+    <meta name="description" content="Compare WARN data collection dates, latest filing dates and feed status for all 50 states and DC." />
+    <link rel="canonical" href="https://warnwatcher.com/coverage.html" />
+    <link rel="icon" href="./mark.svg" />
+    <link rel="stylesheet" href="./styles.css" />
+    <link rel="stylesheet" href="./public.css" />
+  </head>
+  <body>
+    <header class="masthead">
+      <nav class="wrap" aria-label="Main">
+        <a class="brand" href="./" aria-label="WARNwatcher home">
+          <span class="brand-mark" aria-hidden="true"></span>
+          <span class="brand-name">WARN<span>watcher</span></span>
+        </a>
+        <a href="./" class="home-link">Home</a>
+        <a class="button-link secondary" id="sign-in" href="./signup.html">Sign in</a>
+      </nav>
+    </header>
+
+    <main class="wrap coverage">
+      <div class="coverage-title">
+        <h1 id="coverage-title">Coverage by state</h1>
+        <input type="search" id="state-search" placeholder="Find a state" aria-label="Find a state by name or abbreviation" aria-controls="coverage-table" hidden />
+      </div>
+      <p class="lead" id="coverage-guide">Collection dates show the last successful check in UTC. We collect filings from states marked “Alerts off” without sending emails. Select a state for source details.</p>
+      <p class="demo-note" data-demo hidden>Local demo · Dates and feed statuses are examples.</p>
+      <div id="coverage-list">
+        <p role="status">Loading coverage…</p>
+        <noscript>Enable JavaScript to view source details.</noscript>
+        <table id="coverage-table" aria-labelledby="coverage-title" aria-describedby="coverage-guide" hidden>
+          <thead>
+            <tr>
+              <th scope="col">State</th>
+              <th scope="col">Last data collected</th>
+              <th scope="col">Last filing date</th>
+              <th scope="col">Data feed status</th>
+            </tr>
+          </thead>
+        </table>
+      </div>
+      <p class="coverage-note">Includes all 50 states and DC. A dash means no date is available. Filing history may be partial and agencies may omit dates, locations or employee counts.</p>
+      <a class="button-link" id="start-watch" href="./signup.html#signup">Create free account</a>
+    </main>
+
+    <footer class="site-footer">
+      <nav aria-label="Legal">
+        <a href="./privacy.html">Privacy Policy</a>
+        <a href="./terms.html">Terms of Use</a>
+      </nav>
+    </footer>
+    <script src="./shared.js"></script>
+    <script src="./public.js"></script>
+    <script src="./coverage.js"></script>
+  </body>
+</html>

@@ -1,0 +1,5 @@
+-r requirements-review.txt
+-r ../lambda/collector_control/requirements.txt
+PyYAML==6.0.5
+# In-memory DynamoDB and S3 for tests and the local demo only.
+moto[dynamodb,s3]==5.2.7

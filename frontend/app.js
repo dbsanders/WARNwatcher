@@ -1,75 +1,90 @@
 const form = document.getElementById("subscribe-form");
 const statusEl = document.getElementById("status");
-const authSummaryEl = document.getElementById("auth-summary");
-const logoutBtn = document.getElementById("logout");
+const preview = document.getElementById("preview");
+const demoAlert = document.getElementById("demo-alert");
+const inbox = document.getElementById("demo-inbox");
 
-// Override with localStorage value for development if needed.
-const apiBase = localStorage.getItem("warnwatcher_api_base") || "https://api.warnwatcher.com";
-const authToken = localStorage.getItem("warnwatcher_auth_token") || "";
-const authEmail = localStorage.getItem("warnwatcher_auth_email") || "";
-
-if (!authToken) {
-  window.location.href = "./signup.html";
-}
-
-authSummaryEl.textContent = authEmail ? `Signed in as ${authEmail}` : "Signed in";
-
-logoutBtn.addEventListener("click", () => {
-  localStorage.removeItem("warnwatcher_auth_token");
-  localStorage.removeItem("warnwatcher_auth_email");
-  window.location.href = "./signup.html";
+// Append choices without resetting the form or changing the user's selection.
+void loadAlertStates().then(states => {
+  for (const [code, name] of states) form.elements.state.add(new Option(name, code));
 });
+
+async function post(path, payload) {
+  const result = await fetch(`${apiBase}/${path}`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${authToken}`,
+    },
+    body: JSON.stringify(payload),
+  });
+  if (result.status === 401) {
+    handleUnauthorized();
+    return null;
+  }
+  const body = await result.json();
+  if (!result.ok) {
+    statusEl.textContent = body.message || "Request failed. Please try again.";
+    return null;
+  }
+  return body;
+}
 
 form.addEventListener("submit", async (event) => {
   event.preventDefault();
-  statusEl.textContent = "Submitting...";
-
-  const formData = new FormData(form);
-  const payload = {
-    company: String(formData.get("company") || "").trim(),
-    state: String(formData.get("state") || "CA").trim().toUpperCase(),
-    min_employees: Number(formData.get("min_employees") || 0),
-  };
-
+  const submit = form.querySelector("button");
+  submit.disabled = true;
+  statusEl.textContent = "Creating watch…";
+  inbox.hidden = demoAlert.hidden = preview.hidden = true;
+  const { company, state, min_employees } = form.elements;
   try {
-    const res = await fetch(`${apiBase}/subscribe`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${authToken}`,
-      },
-      body: JSON.stringify(payload),
+    const body = await post("subscribe", {
+      company: company.value.trim(),
+      state: state.value.trim().toUpperCase() || "CA",
+      min_employees: Number(min_employees.value),
     });
-    const body = await res.json();
-    if (!res.ok) {
-      if (res.status === 401) {
-        localStorage.removeItem("warnwatcher_auth_token");
-        localStorage.removeItem("warnwatcher_auth_email");
-        statusEl.textContent = "Session expired. Redirecting to sign in...";
-        setTimeout(() => {
-          window.location.href = "./signup.html";
-        }, 800);
-        return;
-      }
-      statusEl.textContent = `Error: ${body.message || "request failed"}`;
-      return;
-    }
-    const existingMatchCount = Number(body.existing_match_count || 0);
-    const immediateEmailSent = Boolean(body.immediate_email_sent);
-    const immediateEmailError = String(body.immediate_email_error || "");
-    if (existingMatchCount > 0) {
-      if (immediateEmailSent) {
-        statusEl.textContent = `Subscription created. Found ${existingMatchCount} existing matching notice(s), and sent an email alert.`;
-      } else if (immediateEmailError) {
-        statusEl.textContent = `Subscription created. Found ${existingMatchCount} existing matching notice(s), but email failed (${immediateEmailError}).`;
-      } else {
-        statusEl.textContent = `Subscription created. Found ${existingMatchCount} existing matching notice(s).`;
-      }
-    } else {
-      statusEl.textContent = "Subscription created. No existing matches found.";
+    if (!body) return;
+    const count = body.existing_match_count;
+    const result = count ? `${count} past ${count === 1 ? "match" : "matches"}.` : "No past matches.";
+    statusEl.textContent = `Watch created for ${company.value.trim()}. ${result}`;
+    if (body.immediate_email_sent) statusEl.textContent += " An email alert was sent.";
+    if (body.immediate_email_error) statusEl.textContent += " The email alert failed.";
+    const matches = body.existing_matches || [];
+    document.getElementById("preview-title").textContent = matches.length === 1 ? "Latest past match" : "Past matches";
+    document.getElementById("past-matches").replaceChildren(...matches.map(item => renderFiling(item)));
+    preview.hidden = !matches.length;
+    if (isDemo) {
+      demoAlert.dataset.watchId = body.watch_id;
+      demoAlert.hidden = false;
     }
     form.reset();
-  } catch (err) {
-    statusEl.textContent = "Network error. Try again.";
+    statusEl.scrollIntoView({ block: "start" });
+  } catch {
+    statusEl.textContent = "Couldn’t confirm creation. Check Manage watches before trying again.";
+  } finally {
+    submit.disabled = false;
   }
 });
+
+if (isDemo) {
+  demoAlert.addEventListener("click", async () => {
+    demoAlert.disabled = true;
+    try {
+      const result = await post("demo/alert", { watch_id: demoAlert.dataset.watchId });
+      if (!result) return;
+      document.getElementById("demo-subject").textContent = result.subject;
+      const message = document.getElementById("demo-body");
+      message.replaceChildren();
+      for (const part of result.body.split(/(https:\/\/[^\s]+)/g)) {
+        const link = part.startsWith("https://") && officialLink(part, part);
+        message.append(link || part);
+      }
+      inbox.hidden = false;
+      inbox.focus();
+    } catch {
+      statusEl.textContent = "Couldn’t preview this email. Please try again.";
+    } finally {
+      demoAlert.disabled = false;
+    }
+  });
+}

@@ -3,20 +3,24 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="theme-color" content="#2457d6" />
-    <title>Current WARN notices · WARNwatcher</title>
+    <meta name="theme-color" content="#075946" />
+    <meta name="robots" content="noindex,nofollow" />
+    <meta name="referrer" content="no-referrer" />
+    <title>Browse WARN notices · WARNwatcher</title>
+    <link rel="icon" href="./mark.svg" />
     <link rel="stylesheet" href="./styles.css" />
   </head>
   <body>
     <main class="container notices-container">
       <header class="page-header">
         <a class="brand" href="./index.html" aria-label="WARNwatcher home">
-          <span class="brand-mark" aria-hidden="true">W</span>
+          <span class="brand-mark" aria-hidden="true"></span>
           <span class="brand-name">WARN<span>watcher</span></span>
         </a>
-        <h1>Current WARN notices</h1>
-        <p>Review the companies and workforce reductions currently reported in the feed.</p>
+        <h1>Browse WARN notices</h1>
+        <p>Review the filing dates, affected worksites and state reports.</p>
       </header>
+      <p class="demo-note" data-demo hidden>Local demo · The California example is fictional. The North Carolina examples are historical.</p>
 
       <div class="account-bar">
         <p id="auth-summary"></p>
@@ -24,7 +28,7 @@
       </div>
 
       <nav class="button-row" aria-label="Watchlist navigation">
-        <a class="button-link" href="./index.html">Create watch</a>
+        <a class="button-link" href="./watch.html">Create watch</a>
         <a class="button-link secondary" href="./subscriptions.html">Manage watches</a>
         <button id="refresh" type="button" class="secondary">Refresh</button>
       </nav>
@@ -33,6 +37,16 @@
       <section id="notices-list" aria-label="WARN notices"></section>
     </main>
 
+    <footer class="site-footer">
+      <nav aria-label="Legal">
+        <a href="./privacy.html">Privacy Policy</a>
+        <a href="./terms.html">Terms of Use</a>
+      </nav>
+    </footer>
+
+    <script src="./shared.js"></script>
+    <script src="./session.js"></script>
+    <script src="./filings.js"></script>
     <script src="./notices.js"></script>
   </body>
 </html>

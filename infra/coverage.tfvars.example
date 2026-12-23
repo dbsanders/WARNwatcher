@@ -1,0 +1,6 @@
+# Verified production selection. Keep private validation and automated repairs off.
+# Only the original fourteen states are approved for subscriber delivery.
+published_collection_states = ["AL", "CT", "DE", "GA", "ID", "IN", "KS", "KY", "ME", "MT", "ND", "NE", "NY", "OR", "SC", "SD", "UT", "VA", "VT"]
+alert_states                = ["CA", "DE", "GA", "ID", "IN", "KS", "ME", "NE", "NY", "OR", "SC", "SD", "UT", "VT"]
+new_filings_from            = "2026-12-22"
+validation_states           = []

@@ -1,7 +1,6 @@
 const form = document.getElementById("forgot-password-form");
 const statusEl = document.getElementById("status");
 
-const apiBase = localStorage.getItem("warnwatcher_api_base") || "https://api.warnwatcher.com";
 
 async function parseJson(res) {
   try {
@@ -31,7 +30,8 @@ form.addEventListener("submit", async (event) => {
       statusEl.textContent = `Request failed: ${body.message || "request failed"}`;
       return;
     }
-    statusEl.textContent = "If that account exists, a reset link has been sent.";
+    statusEl.textContent = isDemo ? "No reset link available." : "If that account exists, a reset link has been sent.";
+    displayDemoLink(statusEl, body.demo_link, true);
   } catch (_err) {
     statusEl.textContent = "Network error. Try again.";
   }

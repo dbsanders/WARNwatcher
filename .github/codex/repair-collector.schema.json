@@ -1,0 +1,110 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "decision": {
+      "type": "string",
+      "enum": [
+        "repair",
+        "escalate"
+      ]
+    },
+    "state": {
+      "type": "string",
+      "enum": [
+        "CA",
+        "NC"
+      ]
+    },
+    "field": {
+      "type": "string",
+      "enum": [
+        "",
+        "address 1",
+        "city",
+        "company",
+        "company total",
+        "county",
+        "date of notice",
+        "date received by nc",
+        "effective date",
+        "employees affected",
+        "notice date",
+        "number affected at this location",
+        "received date",
+        "type of layoff or closure",
+        "warn notice type",
+        "warn notice: warn notice name",
+        "warn number"
+      ]
+    },
+    "alias": {
+      "type": "string",
+      "enum": [
+        "",
+        "address line 1",
+        "affected employees",
+        "company legal name",
+        "company name",
+        "date notice received",
+        "date notice received by nc",
+        "date of notice",
+        "effective date of layoff or closure",
+        "employees affected at this location",
+        "employees affected at this site",
+        "employees impacted",
+        "employer",
+        "employer legal name",
+        "employer name",
+        "impacted workers",
+        "layoff effective date",
+        "layoff or closure type",
+        "layoff/closure type",
+        "legal employer name",
+        "nc received date",
+        "notice date",
+        "notice received date",
+        "number of employees affected",
+        "site address",
+        "site city",
+        "site county",
+        "total affected companywide",
+        "total workers affected across all locations",
+        "type of warn notice",
+        "warn event type",
+        "warn notice date",
+        "warn notice id",
+        "warn notice number",
+        "workers affected",
+        "workers affected at this location",
+        "worksite address",
+        "worksite city",
+        "worksite county"
+      ]
+    },
+    "root_cause": {
+      "type": "string",
+      "enum": [
+        "required_header_renamed",
+        "ambiguous_change",
+        "failed_replay",
+        "out_of_scope"
+      ]
+    },
+    "fail_before": {
+      "type": "boolean"
+    },
+    "pass_after": {
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "decision",
+    "state",
+    "field",
+    "alias",
+    "root_cause",
+    "fail_before",
+    "pass_after"
+  ]
+}

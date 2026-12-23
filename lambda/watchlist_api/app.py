@@ -12,6 +12,8 @@ from datetime import datetime, timezone
 from typing import Any, Dict, Tuple
 
 import boto3
+import monitoring
+from watchlist_api import collector_admin
 from botocore.exceptions import BotoCoreError, ClientError
 from boto3.dynamodb.conditions import Attr, Key
 
@@ -31,6 +33,7 @@ ALERT_SENDER_EMAIL = os.environ["ALERT_SENDER_EMAIL"]
 PASSWORD_RESET_FROM_EMAIL = os.environ["PASSWORD_RESET_FROM_EMAIL"]
 WEB_APP_BASE_URL = os.environ["WEB_APP_BASE_URL"].rstrip("/")
 DEFAULT_STATE = os.environ.get("DEFAULT_STATE", "CA")
+MONITORING_ENABLED = os.environ.get("MONITORING_ENABLED") == "1"
 
 watchlists_table = dynamodb.Table(WATCHLISTS_TABLE)
 notices_table = dynamodb.Table(NOTICES_TABLE)
@@ -135,7 +138,7 @@ def parse_payload(event: Dict[str, Any]) -> Tuple[Dict[str, Any], str]:
         return {}, "base64 body is not supported"
     try:
         payload = json.loads(raw_body)
-    except json.JSONDecodeError:
+    except (ValueError, TypeError, RecursionError):
         return {}, "invalid JSON body"
 
     if not isinstance(payload, dict):
@@ -215,29 +218,33 @@ def validate_token(token: str) -> Tuple[Dict[str, Any], str]:
         hashlib.sha256,
     ).digest()
 
+    if not signature_encoded.isascii() or not hmac.compare_digest(signature_encoded, b64url_encode(expected_signature)):
+        return {}, "invalid token"
+
     try:
-        actual_signature = b64url_decode(signature_encoded)
-        payload = json.loads(b64url_decode(payload_encoded).decode("utf-8"))
-    except (ValueError, json.JSONDecodeError):
+        payload = json.loads(b64url_decode(payload_encoded))
+    except ValueError:
         return {}, "invalid token"
 
-    if not hmac.compare_digest(actual_signature, expected_signature):
+    if not isinstance(payload, dict) or type(payload.get("exp")) is not int:
         return {}, "invalid token"
-
-    if int(payload.get("exp", 0)) <= int(time.time()):
+    if payload["exp"] <= int(time.time()):
         return {}, "token expired"
 
-    if not payload.get("sub") or not payload.get("email") or payload.get("purpose") != "auth":
+    if payload.get("purpose") != "auth" or not all(
+        isinstance(payload.get(key), str) and payload[key] for key in ("sub", "email")
+    ):
         return {}, "invalid token"
 
     return payload, ""
 
 
-def issue_password_reset_token(user_id: str, email: str) -> str:
+def issue_password_reset_token(user_id: str, email: str, signup_id=None) -> str:
     payload = {
         "sub": user_id,
         "email": email,
         "purpose": "password_reset",
+        "signup_id": signup_id,
         "exp": int(time.time()) + RESET_TOKEN_TTL_SEC,
     }
     payload_encoded = b64url_encode(json.dumps(payload, separators=(",", ":")).encode("utf-8"))
@@ -345,19 +352,9 @@ def authenticate(event: Dict[str, Any]) -> Tuple[Dict[str, Any], str]:
     return validate_token(token)
 
 
-def pattern_to_company(pattern: str) -> str:
-    if not pattern:
-        return ""
-    return re.sub(r"\\(.)", r"\1", pattern)
-
-
 def format_subscription(item: Dict[str, Any]) -> Dict[str, Any]:
-    patterns = item.get("patterns") or []
     states = item.get("states") or []
-    company = str(item.get("company") or "")
-    if not company:
-        company = pattern_to_company(str(patterns[0] if patterns else ""))
-
+    company = monitoring.watch_name(item)
     return {
         "watch_id": item.get("watch_id"),
         "email": item.get("email"),
@@ -381,61 +378,25 @@ def parse_bool(value: Any) -> Tuple[bool, str]:
     return False, "is_enabled must be a boolean"
 
 
-def notice_matches_subscription(notice: Dict[str, Any], state: str, min_employees: int, company_pattern: str) -> bool:
-    if state and str(notice.get("state") or "").upper() != state.upper():
-        return False
-
-    affected = int(notice.get("employees_affected", 0) or 0)
-    if affected < min_employees:
-        return False
-
-    haystack = " ".join(
-        [
-            str(notice.get("company", "")),
-            str(notice.get("city", "")),
-            str(notice.get("county", "")),
-            str(notice.get("state", "")),
-        ]
-    )
-    try:
-        return bool(re.search(company_pattern, haystack, flags=re.IGNORECASE))
-    except re.error:
-        return False
-
-
-def find_existing_matches(state: str, min_employees: int, company_pattern: str, limit: int = 10) -> Dict[str, Any]:
-    start_key = None
-    scanned = 0
-    matches: list[Dict[str, Any]] = []
-
+def find_existing_matches(watch, limit=10):
+    # Scan all pages so the count is accurate and the single preview is the newest.
+    alert_states = monitoring.alert_states() if MONITORING_ENABLED else None
+    kwargs = {}
+    count = 0
+    matches = []
     while True:
-        kwargs: Dict[str, Any] = {}
-        if start_key:
-            kwargs["ExclusiveStartKey"] = start_key
-        resp = notices_table.scan(**kwargs)
-        items = resp.get("Items", [])
-        scanned += len(items)
-
-        for item in items:
-            if notice_matches_subscription(item, state, min_employees, company_pattern):
-                matches.append(
-                    {
-                        "notice_id": item.get("notice_id"),
-                        "company": item.get("company"),
-                        "state": item.get("state"),
-                        "city": item.get("city"),
-                        "employees_affected": int(item.get("employees_affected", 0) or 0),
-                        "notice_date": item.get("notice_date"),
-                    }
-                )
-                if len(matches) >= limit:
-                    return {"match_count": len(matches), "matches": matches, "scanned": scanned}
-
-        start_key = resp.get("LastEvaluatedKey")
-        if not start_key:
-            break
-
-    return {"match_count": len(matches), "matches": matches, "scanned": scanned}
+        page = notices_table.scan(**kwargs)
+        for item in page.get("Items", []):
+            if alert_states is not None and item.get("state") not in alert_states:
+                continue
+            if monitoring.matches(item, watch, monitoring=MONITORING_ENABLED):
+                count += 1
+                matches.append(format_notice(item))
+        matches.sort(key=lambda n: (n["notice_date"] or "", n["notice_id"]), reverse=True)
+        del matches[limit:]
+        if not page.get("LastEvaluatedKey"):
+            return {"match_count": count, "matches": matches}
+        kwargs["ExclusiveStartKey"] = page["LastEvaluatedKey"]
 
 
 def send_password_reset_email(email: str, reset_token: str) -> None:
@@ -478,23 +439,6 @@ def send_verification_email(email: str, verification_token: str) -> None:
     )
 
 
-def write_notification_record(notice_id: str, user_id: str) -> bool:
-    try:
-        notifications_table.put_item(
-            Item={
-                "notice_id": notice_id,
-                "user_id": user_id,
-                "sent_at": utc_now_iso(),
-            },
-            ConditionExpression="attribute_not_exists(notice_id) AND attribute_not_exists(user_id)",
-        )
-        return True
-    except ClientError as exc:
-        if exc.response.get("Error", {}).get("Code") == "ConditionalCheckFailedException":
-            return False
-        raise
-
-
 def send_immediate_match_email(email: str, company: str, matches: list[Dict[str, Any]]) -> None:
     subject = f"WARNwatcher immediate match: {company}"
     lines = [
@@ -505,11 +449,13 @@ def send_immediate_match_email(email: str, company: str, matches: list[Dict[str,
         lines.extend(
             [
                 f"{idx}. {match.get('company', 'Unknown company')}",
+                f"   Type: {match.get('notice_label') or match.get('notice_type') or 'Unknown'}",
                 f"   Notice ID: {match.get('notice_id', 'n/a')}",
                 f"   State: {match.get('state', 'n/a')}",
                 f"   City: {match.get('city', 'n/a')}",
                 f"   Employees affected: {match.get('employees_affected', 'n/a')}",
-                f"   Notice date: {match.get('notice_date', 'n/a')}",
+                f"   Notice date: {match.get('notice_date') or 'Unknown'}",
+                f"   Official source: {match.get('source_url') or 'Unavailable'}",
                 "",
             ]
         )
@@ -553,6 +499,7 @@ def handle_signup(event: Dict[str, Any]) -> Dict[str, Any]:
                 "user_id": user_id,
                 "email": email,
                 "password_hash": hash_password(password),
+                "signup_id": str(uuid.uuid4()),
                 "email_verified": False,
                 "verification_token_hash": hash_verification_token(verification_token),
                 "verification_expires_at": int(time.time()) + EMAIL_VERIFICATION_TTL_SEC,
@@ -571,16 +518,17 @@ def handle_signup(event: Dict[str, Any]) -> Dict[str, Any]:
         send_verification_email(email, verification_token)
     except ClientError as exc:
         code = exc.response.get("Error", {}).get("Code", "send_failed")
-        print(f"verification_email_failed code={code} error={exc}")
+        print(f"verification_email_failed code={code}")
         # Permit an immediate resend when the first SES attempt did not leave Lambda.
         try:
             users_table.update_item(
                 Key={"user_id": user_id},
                 UpdateExpression="SET verification_sent_at = :not_sent",
-                ExpressionAttributeValues={":not_sent": 0},
+                ConditionExpression="verification_token_hash = :hash",
+                ExpressionAttributeValues={":not_sent": 0, ":hash": hash_verification_token(verification_token)},
             )
-        except ClientError as update_exc:
-            print(f"verification_resend_unlock_failed error={update_exc}")
+        except ClientError:
+            print("verification_resend_unlock_failed")
         return response(
             201,
             {
@@ -692,6 +640,9 @@ def handle_resend_verification(event: Dict[str, Any]) -> Dict[str, Any]:
         return response(200, {"message": generic_message})
 
     verification_token = issue_email_verification_token(user_id, email)
+    # Do not overwrite the verification link for a newer signup at the same address.
+    same_signup = (Attr("signup_id").eq(user["signup_id"]) if "signup_id" in user
+                   else Attr("signup_id").not_exists())
     try:
         users_table.update_item(
             Key={"user_id": user_id},
@@ -703,13 +654,14 @@ def handle_resend_verification(event: Dict[str, Any]) -> Dict[str, Any]:
                 ":token_hash": hash_verification_token(verification_token),
                 ":expires_at": now + EMAIL_VERIFICATION_TTL_SEC,
                 ":sent_at": now,
-                ":not_verified": False,
             },
-            ConditionExpression="email_verified = :not_verified",
+            ConditionExpression=Attr("email_verified").eq(False) & same_signup,
         )
         send_verification_email(email, verification_token)
     except ClientError as exc:
-        print(f"resend_verification_failed error={exc}")
+        if exc.response.get("Error", {}).get("Code") == "ConditionalCheckFailedException":
+            return response(200, {"message": generic_message})
+        print("resend_verification_failed")
         return response(500, {"message": "failed to send verification email"})
 
     return response(200, {"message": generic_message})
@@ -782,10 +734,19 @@ def handle_forgot_password(event: Dict[str, Any]) -> Dict[str, Any]:
         # Avoid account enumeration.
         return response(200, {"message": "if that account exists, a reset link has been sent"})
 
-    reset_token = issue_password_reset_token(user_id, email)
+    reset_token = issue_password_reset_token(user_id, email, user.get("signup_id"))
     try:
         send_password_reset_email(email, reset_token)
-    except ClientError:
+    except (ClientError, BotoCoreError) as exc:
+        # A provider error message can include an email address. Log only
+        # known error codes, never the recipient, reset token or raw exception.
+        code = "TransportError"
+        if isinstance(exc, ClientError):
+            code = exc.response.get("Error", {}).get("Code")
+            if code not in ("MessageRejected", "AccessDenied", "Throttling", "AccountSendingPaused",
+                            "MailFromDomainNotVerified", "ConfigurationSetDoesNotExist"):
+                code = "OtherServiceError"
+        print(json.dumps({"event": "reset_email_failed", "code": code}))
         return response(500, {"message": "failed to send reset email"})
 
     return response(200, {"message": "if that account exists, a reset link has been sent"})
@@ -813,21 +774,25 @@ def handle_reset_password(event: Dict[str, Any]) -> Dict[str, Any]:
         return rate_response
 
     user_id = str(token_payload["sub"])
+    # The email key can be reused after unverified-account cleanup. A reset
+    # link must never apply to a later signup. Keep pre-upgrade links usable.
+    values = {":password_hash": hash_password(new_password), ":updated_at": utc_now_iso()}
+    condition = "attribute_exists(user_id) AND attribute_not_exists(signup_id)"
+    if token_payload.get("signup_id"):
+        values[":signup_id"] = token_payload["signup_id"]
+        condition = "signup_id = :signup_id"
     try:
         users_table.update_item(
             Key={"user_id": user_id},
             UpdateExpression="SET password_hash = :password_hash, updated_at = :updated_at",
-            ExpressionAttributeValues={
-                ":password_hash": hash_password(new_password),
-                ":updated_at": utc_now_iso(),
-            },
-            ConditionExpression="attribute_exists(user_id)",
+            ExpressionAttributeValues=values,
+            ConditionExpression=condition,
         )
     except ClientError as exc:
         code = exc.response.get("Error", {}).get("Code")
-        print(f"reset_password_update_failed code={code} error={exc}")
         if code == "ConditionalCheckFailedException":
             return response(400, {"message": "invalid reset token"})
+        print(f"reset_password_update_failed code={code}")
         if code in ("AccessDeniedException", "UnauthorizedOperation"):
             return response(500, {"message": "server missing permission to update user password"})
         return response(500, {"message": "failed to reset password"})
@@ -835,103 +800,275 @@ def handle_reset_password(event: Dict[str, Any]) -> Dict[str, Any]:
     return response(200, {"message": "password reset successful"})
 
 
+def user_watches(user_id, *, projection=None):
+    kwargs = {"KeyConditionExpression": Key("user_id").eq(user_id), "ConsistentRead": True}
+    if projection:
+        kwargs["ProjectionExpression"] = projection
+    items = []
+    while True:
+        page = watchlists_table.query(**kwargs)
+        items.extend(page.get("Items", []))
+        if not page.get("LastEvaluatedKey"):
+            return items
+        kwargs["ExclusiveStartKey"] = page["LastEvaluatedKey"]
+
+
+def account_role(user):
+    email = user.get("email")
+    if user.get("email_verified") is not True or not isinstance(email, str):
+        return "user"
+    if email != email.strip().lower() or not validate_email(email) or user.get("user_id") != f"email#{email}":
+        return "user"
+    # Preserve legacy single-digest configurations. Only server-side settings
+    # can add an administrator. Re-evaluate them on every directory request.
+    digests = os.environ.get("ADMIN_EMAIL_SHA256", "").split(",")
+    if not all(re.fullmatch(r"[0-9a-fA-F]{64}", digest) for digest in digests):
+        return "user"
+    actual = hashlib.sha256(email.encode()).hexdigest()
+    return "admin" if any(hmac.compare_digest(actual, digest.lower()) for digest in digests) else "user"
+
+
+def admin_cursor(user_id):
+    # Sign the scan position in a separate domain from session and email tokens.
+    position = b64url_encode(user_id.encode())
+    tag = hmac.digest(AUTH_TOKEN_SECRET.encode(), f"admin/users:{position}".encode(), "sha256")
+    return f"{position}.{b64url_encode(tag)}"
+
+
+def cursor_user_id(cursor):
+    # Unpadded base64url for a DynamoDB partition key (up to 2048 bytes) and a SHA-256 tag.
+    if not isinstance(cursor, str) or not re.fullmatch(r"[A-Za-z0-9_-]{1,2731}\.[A-Za-z0-9_-]{43}", cursor):
+        return None
+    try:
+        user_id = b64url_decode(cursor.split(".")[0]).decode()
+    except ValueError:
+        return None
+    return user_id if hmac.compare_digest(cursor, admin_cursor(user_id)) else None
+
+
+def admin_user_summary(user):
+    companies, active = set(), set()
+    for watch in user_watches(user["user_id"], projection="company, patterns, is_enabled"):
+        key = monitoring.company_key(monitoring.watch_name(watch))
+        if key:
+            companies.add(key)
+            if watch.get("is_enabled", True):
+                active.add(key)
+    verified = user.get("email_verified")
+    return {
+        "email": user["email"] if isinstance(user.get("email"), str) else "",
+        "role": account_role(user),
+        "email_verified": verified if isinstance(verified, bool) else None,
+        "created_at": user.get("created_at") if isinstance(user.get("created_at"), str) else None,
+        "email_verified_at": user.get("email_verified_at") if isinstance(user.get("email_verified_at"), str) else None,
+        "company_count": len(companies),
+        "active_company_count": len(active),
+    }
+
+
+def handle_accounts(event, method, path):
+    if method != ("GET" if path == "/me" else "POST"):
+        return response(405, {"message": "method not allowed"})
+    claims, error = authenticate(event)
+    if error or claims["sub"] != f"email#{claims['email']}":
+        return response(401, {"message": "authentication required"})
+    user = users_table.get_item(
+        Key={"user_id": claims["sub"]}, ConsistentRead=True,
+        ProjectionExpression="user_id, email, email_verified",
+    ).get("Item")
+    if not user or user["user_id"] != claims["sub"] or user.get("email") != claims["email"]:
+        return response(401, {"message": "authentication required"})
+    role = account_role(user)
+    if path == "/me":
+        return response(200, {"role": role})
+    if role != "admin":
+        return response(403, {"message": "administrator access required"})
+
+    payload, error = parse_payload(event)
+    if error:
+        return response(400, {"message": "invalid request"})
+    if path in collector_admin.ACTIONS:
+        return response(*collector_admin.request(path, payload))
+    if payload.keys() - {"cursor"}:
+        return response(400, {"message": "invalid request"})
+    scan = {
+        "ConsistentRead": True, "Limit": 25, "Select": "SPECIFIC_ATTRIBUTES",
+        "ProjectionExpression": "user_id, email, email_verified, created_at, email_verified_at",
+    }
+    if "cursor" in payload:
+        user_id = cursor_user_id(payload["cursor"])
+        if not user_id:
+            return response(400, {"message": "invalid cursor"})
+        scan["ExclusiveStartKey"] = {"user_id": user_id}
+    page = users_table.scan(**scan)
+    last = page.get("LastEvaluatedKey")
+    return response(200, {
+        "users": [admin_user_summary(item) for item in page["Items"]],
+        "next_cursor": admin_cursor(last["user_id"]) if last else None,
+    })
+
+
+def company_limit(user):
+    return 100 if user.get("pilot_enabled") is True else 5
+
+
+def change_watch(user_id, watch_id, fields, *, create=False, skip_existing=False):
+    """Serialize all pilot mutations with the account's optimistic version.
+
+    Read the version BEFORE a strongly consistent, paginated query. A concurrent
+    create, edit or delete invalidates that snapshot and retries the whole check.
+    No client-controlled fields can supply the pilot entitlement or version.
+    """
+    key = {"user_id": user_id, "watch_id": watch_id}
+    allowed_states = monitoring.alert_states() | {"ALL"}
+    for attempt in range(5):
+        user = users_table.get_item(Key={"user_id": user_id}, ConsistentRead=True).get("Item")
+        if not user:
+            return None, response(401, {"message": "authentication required"})
+        version = int(user.get("watch_version", 0))
+        watches = {w["watch_id"]: w for w in user_watches(user_id)}
+        if not create and watch_id not in watches:
+            return None, response(404, {"message": "subscription not found"})
+        before = {monitoring.company_key(monitoring.watch_name(w)) for w in watches.values()}
+        # Recheck on every transaction retry. An import must never widen or
+        # reactivate a watch the user already has, even for a different state.
+        if create and skip_existing and monitoring.company_key(fields["company"]) in before:
+            return None, None
+        if fields is None:
+            updated = None
+            operation = {"Delete": {"TableName": WATCHLISTS_TABLE, "Key": key}}
+        else:
+            old = watches.get(watch_id, {})
+            updated = {**old, **fields, **key}
+            states = updated.get("states", [])
+            if states != old.get("states") and not allowed_states.issuperset(states):
+                return None, response(400, {"message": "Choose an available state or all monitored states."})
+            watches[watch_id] = updated
+            after = {monitoring.company_key(monitoring.watch_name(w)) for w in watches.values()}
+            limit = company_limit(user)
+            if len(after) > max(limit, len(before)):
+                return None, response(409, {"message": f"You can watch up to {limit} distinct companies. Remove one to add another."})
+            operation = {"Put": {"TableName": WATCHLISTS_TABLE, "Item": updated}}
+        guard = {
+            "TableName": USERS_TABLE, "Key": {"user_id": user_id},
+            "UpdateExpression": "SET watch_version = :next",
+            "ConditionExpression": "attribute_exists(user_id) AND (attribute_not_exists(watch_version) OR watch_version = :old)",
+            "ExpressionAttributeValues": {":old": version, ":next": version + 1},
+        }
+        try:
+            dynamodb.meta.client.transact_write_items(TransactItems=[{"Update": guard}, operation])
+            return updated, None
+        except ClientError as exc:
+            if exc.response["Error"]["Code"] != "TransactionCanceledException":
+                raise
+            time.sleep(0.01 * (2 ** attempt))
+    return None, response(409, {"message": "Watches changed at the same time. Refresh and try again."})
+
+
 def handle_subscribe(event: Dict[str, Any]) -> Dict[str, Any]:
     token_payload, token_error = authenticate(event)
     if token_error:
         return response(401, {"message": "authentication required"})
-
     payload, error = parse_payload(event)
     if error:
         return response(400, {"message": error})
-
+    importing = "import_watch" in payload
+    if importing:
+        # Never let a list import fall through to the legacy history email.
+        if not MONITORING_ENABLED:
+            return response(403, {"message": "Watch imports are unavailable."})
+        name = payload.get("company")
+        minimum = payload.get("min_employees")
+        if (payload["import_watch"] is not True or payload.get("state") != "ALL"
+                or type(minimum) is not int or minimum != 0
+                or not isinstance(name, str) or len(name.strip()) > 200
+                or re.search(r"[\x00-\x1f\x7f-\x9f\ud800-\udfff]", name)):
+            return response(400, {"message": "Invalid watch import."})
     company = str(payload.get("company") or "").strip()
-    min_employees = payload.get("min_employees", 0)
-    state = str(payload.get("state") or DEFAULT_STATE).upper()
-
-    if not company:
+    if not monitoring.company_key(company):
         return response(400, {"message": "company is required"})
-
     try:
-        min_employees = int(min_employees or 0)
-    except (TypeError, ValueError):
+        min_employees = int(payload.get("min_employees") or 0)
+    except (ValueError, TypeError):
         return response(400, {"message": "min_employees must be an integer"})
+    if min_employees < 0:
+        return response(400, {"message": "min_employees must be >= 0"})
 
-    user_id = str(token_payload["sub"])
-    email = str(token_payload["email"])
+    user_id, email = str(token_payload["sub"]), str(token_payload["email"])
     watch_id = str(uuid.uuid4())
+    watch = {
+        "user_id": user_id, "watch_id": watch_id, "email": email, "is_enabled": True,
+        "company": company, "patterns": [re.escape(company)],
+        "states": [str(payload.get("state") or DEFAULT_STATE).strip().upper()],
+        "min_employees": min_employees, "created_at": utc_now_iso(),
+    }
+    if MONITORING_ENABLED:
+        watch["match_version"] = 2
+        created, failure = change_watch(user_id, watch_id, watch, create=True, skip_existing=importing)
+        if failure:
+            return failure
+        if importing:
+            # The browser already showed prior matches. Skip the scan and all delivery work.
+            if not created:
+                return response(200, {"already_watched": True, "immediate_email_sent": False})
+            return response(201, {"watch_id": watch_id, "user_id": user_id, "immediate_email_sent": False})
+    else:
+        watchlists_table.put_item(Item=watch)
 
-    watchlists_table.put_item(
-        Item={
-            "user_id": user_id,
-            "watch_id": watch_id,
-            "email": email,
-            "is_enabled": True,
-            "company": company,
-            "states": [state],
-            "patterns": [re.escape(company)],
-            "min_employees": min_employees,
-            "created_at": utc_now_iso(),
-        }
-    )
-
-    existing_match_result = find_existing_matches(state, min_employees, re.escape(company))
-    immediate_email_sent = False
-    immediate_notified_count = 0
-    immediate_email_error = ""
-    if existing_match_result["match_count"] > 0:
-        for match in existing_match_result["matches"]:
-            notice_id = str(match.get("notice_id") or "")
-            if notice_id and write_notification_record(notice_id, user_id):
-                immediate_notified_count += 1
+    preview = find_existing_matches(watch, limit=1 if MONITORING_ENABLED else 10)
+    sent = 0
+    email_error = ""
+    if not MONITORING_ENABLED:
+        # Keep the old client's immediate digest. Claim only previously unsent matches.
+        claims, unsent = [], []
         try:
-            send_immediate_match_email(email, company, existing_match_result["matches"])
-            immediate_email_sent = True
-        except ClientError as exc:
-            immediate_email_error = exc.response.get("Error", {}).get("Code", "send_failed")
-            print(f"immediate_match_email_failed code={immediate_email_error} error={exc}")
+            for match in preview["matches"]:
+                claim = monitoring.claim(notifications_table, match, user_id)
+                if claim:
+                    claims.append(claim)
+                    unsent.append(match)
+            if claims:
+                monitoring.finish(notifications_table, claims, lambda: send_immediate_match_email(email, company, unsent))
+                sent = len(claims)
+        except (ClientError, BotoCoreError, RuntimeError):
+            email_error = "send_failed"
 
-    return response(
-        201,
-        {
-            "message": "subscription created",
-            "user_id": user_id,
-            "watch_id": watch_id,
-            "existing_match_count": existing_match_result["match_count"],
-            "existing_matches": existing_match_result["matches"],
-            "immediate_notified_count": immediate_notified_count,
-            "immediate_email_sent": immediate_email_sent,
-            "immediate_email_error": immediate_email_error,
-        },
-    )
+    return response(201, {
+        "message": "subscription created", "user_id": user_id, "watch_id": watch_id,
+        "existing_match_count": preview["match_count"], "existing_matches": preview["matches"],
+        "immediate_notified_count": sent, "immediate_email_sent": bool(sent),
+        "immediate_email_error": email_error,
+    })
 
 
 def handle_list_subscriptions(event: Dict[str, Any]) -> Dict[str, Any]:
     token_payload, token_error = authenticate(event)
     if token_error:
         return response(401, {"message": "authentication required"})
-
     user_id = str(token_payload["sub"])
-    result = watchlists_table.query(KeyConditionExpression=Key("user_id").eq(user_id))
-    items = result.get("Items") or []
-    subscriptions = [format_subscription(item) for item in items]
+    result = {}
+    if MONITORING_ENABLED:
+        user = users_table.get_item(Key={"user_id": user_id}, ConsistentRead=True).get("Item")
+        if not user:
+            return response(401, {"message": "authentication required"})
+        result["company_limit"] = company_limit(user)
+    result["subscriptions"] = [format_subscription(item) for item in user_watches(user_id)]
+    return response(200, result)
 
-    return response(200, {"subscriptions": subscriptions})
 
-
-def format_notice(item: Dict[str, Any]) -> Dict[str, Any]:
-    return {
-        "notice_id": str(item.get("notice_id") or ""),
-        "company": str(item.get("company") or ""),
-        "state": str(item.get("state") or ""),
-        "city": str(item.get("city") or ""),
-        "county": str(item.get("county") or ""),
-        "employees_affected": int(item.get("employees_affected", 0) or 0),
-        "notice_date": str(item.get("notice_date") or ""),
-        "effective_date": str(item.get("effective_date") or ""),
-        "received_at": str(item.get("received_at") or ""),
-        "source_id": str(item.get("source_id") or ""),
-        "s3_object_key": str(item.get("s3_object_key") or ""),
-    }
+def format_notice(item):
+    # Do not expose raw rows or private ingestion diagnostics. DynamoDB numbers
+    # (including nested site counts and changes) arrive as Decimal.
+    fields = (
+        "notice_id", "company", "state", "city", "county", "employees_affected",
+        "notice_date", "effective_date", "received_at", "source_id",
+        "received_date", "first_seen_at", "notice_type", "layoff_type", "source_notice_number",
+        "worksites", "revision", "changed_fields", "status", "count_scope",
+    )
+    result = {key: item.get(key) for key in fields}
+    result["notice_label"] = monitoring.notice_label(item)
+    result["source_url"] = item.get("source_url") or monitoring.SOURCE_LINKS.get(item.get("state"))
+    return json.loads(json.dumps(result, default=int))
 
 
 def handle_list_notices(event: Dict[str, Any]) -> Dict[str, Any]:
@@ -991,7 +1128,7 @@ def handle_update_subscription(event: Dict[str, Any], watch_id: str) -> Dict[str
 
     if company is not None:
         company = str(company).strip()
-        if not company:
+        if not monitoring.company_key(company):
             return response(400, {"message": "company cannot be empty"})
         update_parts.extend(["company = :company", "patterns = :patterns"])
         expression_attribute_values[":company"] = company
@@ -999,7 +1136,7 @@ def handle_update_subscription(event: Dict[str, Any], watch_id: str) -> Dict[str
 
     if state is not None:
         state = str(state).strip().upper()
-        if len(state) != 2:
+        if len(state) != 2 and not (MONITORING_ENABLED and state == "ALL"):
             return response(400, {"message": "state must be a 2-letter code"})
         update_parts.append("states = :states")
         expression_attribute_values[":states"] = [state]
@@ -1023,6 +1160,15 @@ def handle_update_subscription(event: Dict[str, Any], watch_id: str) -> Dict[str
 
     if not update_parts:
         return response(400, {"message": "no editable fields provided"})
+
+    if MONITORING_ENABLED:
+        fields = {name[1:]: value for name, value in expression_attribute_values.items()}
+        if "company" in fields:
+            fields["match_version"] = 2
+        updated, failure = change_watch(str(token_payload["sub"]), watch_id, fields)
+        if failure:
+            return failure
+        return response(200, {"message": "subscription updated", "subscription": format_subscription(updated)})
 
     expression_attribute_names["#uid"] = "user_id"
     expression_attribute_names["#wid"] = "watch_id"
@@ -1050,6 +1196,10 @@ def handle_delete_subscription(event: Dict[str, Any], watch_id: str) -> Dict[str
     if token_error:
         return response(401, {"message": "authentication required"})
 
+    if MONITORING_ENABLED:
+        _, failure = change_watch(str(token_payload["sub"]), watch_id, None)
+        return failure or response(200, {"message": "subscription deleted", "watch_id": watch_id})
+
     try:
         watchlists_table.delete_item(
             Key={"user_id": str(token_payload["sub"]), "watch_id": watch_id},
@@ -1067,6 +1217,17 @@ def handle_delete_subscription(event: Dict[str, Any], watch_id: str) -> Dict[str
 def handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
     method = event.get("requestContext", {}).get("http", {}).get("method")
     path = str(event.get("rawPath") or "")
+    if path in ("/me", "/admin/users") or path in collector_admin.ACTIONS:
+        try:
+            result = handle_accounts(event, method, path)
+        except (ClientError, BotoCoreError):
+            result = response(503, {"message": "account data temporarily unavailable"})
+        except Exception:
+            # A malformed legacy record can put personal data in exception messages.
+            print(json.dumps({"event": "account_read_error"}))
+            result = response(500, {"message": "failed to read account data"})
+        result["headers"]["Cache-Control"] = "private, no-store"
+        return result
     if method == "POST":
         if path == "/signup":
             return handle_signup(event)

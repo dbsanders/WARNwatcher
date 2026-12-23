@@ -3,53 +3,130 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="theme-color" content="#2457d6" />
-    <title>WARNwatcher</title>
+    <meta name="theme-color" content="#075946" />
+    <title>Company WARN notice alerts for layoffs and closures · WARNwatcher</title>
+    <meta name="description" content="Watch up to five companies for free. See where a layoff or closure was reported, when it takes effect and how many workers are affected." />
+    <link rel="canonical" href="https://warnwatcher.com/" />
+    <link rel="icon" href="./mark.svg" />
     <link rel="stylesheet" href="./styles.css" />
+    <link rel="stylesheet" href="./public.css" />
   </head>
   <body>
-    <main class="container">
-      <header class="page-header">
-        <a class="brand" href="./index.html" aria-label="WARNwatcher home">
-          <span class="brand-mark" aria-hidden="true">W</span>
+    <header class="masthead">
+      <nav class="wrap" aria-label="Main">
+        <a class="brand" href="./" aria-label="WARNwatcher home">
+          <span class="brand-mark" aria-hidden="true"></span>
           <span class="brand-name">WARN<span>watcher</span></span>
         </a>
-        <h1>Create a company watch</h1>
-        <p>Get an email when a company appears in the WARN notice feed.</p>
-      </header>
+        <a href="./coverage.html">Coverage</a>
+        <a class="button-link secondary" id="sign-in" href="./signup.html">Sign in</a>
+      </nav>
+    </header>
 
-      <div class="account-bar">
-        <p id="auth-summary"></p>
-        <button id="logout" type="button" class="secondary">Log out</button>
-      </div>
+    <main>
+      <section class="hero wrap">
+        <div>
+          <h1>Get notified when companies have <em>layoffs</em> or <em>site closures</em></h1>
+          <p>Watch up to <strong>five companies for free.</strong> In states with alerts on, we’ll email you matching WARN notices with locations, dates, employee counts and a link to the report.</p>
+          <div class="hero-actions">
+            <a class="button-link" id="start-watch" href="./signup.html#signup">Create free account</a>
+            <a href="./check.html" id="check-list">Check a company list</a>
+          </div>
+          <p class="demo-note" data-demo hidden>Local demo · Sample records only. No email is sent.</p>
+        </div>
 
-      <section class="panel" aria-labelledby="watch-heading">
-        <h2 id="watch-heading">Watch criteria</h2>
-        <form id="subscribe-form">
-          <label for="company">Company name</label>
-          <input id="company" name="company" type="text" autocomplete="organization" placeholder="e.g. Acme Corporation" required />
-
-          <label for="state">State</label>
-          <input id="state" name="state" type="text" value="CA" maxlength="2" autocapitalize="characters" aria-describedby="state-hint" />
-          <p id="state-hint" class="field-hint">Use the two-letter state code.</p>
-
-          <label for="min-employees">Minimum employees affected</label>
-          <input id="min-employees" name="min_employees" type="number" inputmode="numeric" min="0" value="0" />
-
-          <button type="submit">Create watch</button>
-        </form>
+        <figure class="coverage-map" aria-labelledby="map-title" aria-describedby="map-summary">
+          <figcaption>
+            <h2 id="map-title">US coverage</h2>
+            <a href="./coverage.html">View all states <span aria-hidden="true">→</span></a>
+          </figcaption>
+          <svg id="us-map" viewBox="-60 4 1030 610" role="group" aria-label="Coverage by state" hidden></svg>
+          <div id="map-summary" role="status">See the coverage page for state availability.</div>
+        </figure>
       </section>
 
-      <p id="status" role="status" aria-live="polite"></p>
+      <div class="background">
+        <div class="wrap overview">
+          <div class="overview-copy">
+            <section>
+              <h2>What’s a WARN notice?</h2>
+              <p>Employers file these public notices about planned layoffs or site closures. When the report says whether a closure is temporary or permanent, we include that in your alert. Some events don’t appear in state reports.</p>
+              <a href="./coverage.html">Check coverage by state</a>
+            </section>
+            <section>
+              <h2>Tracking several companies?</h2>
+              <p>Check a list or CSV against a sample of past North Carolina filings in your browser. Pick companies to follow where alerts are available.</p>
+              <a href="./check.html">Check your company list</a>
+            </section>
+          </div>
 
-      <nav class="quick-links" aria-label="Watchlist navigation">
-        <a class="quick-link" href="./subscriptions.html">Manage watches<small>Edit, pause, or delete existing subscriptions.</small></a>
-        <a class="quick-link" href="./notices.html">Browse WARN notices<small>Review the latest notices in the feed.</small></a>
-      </nav>
-
-      <p class="footer-note"><a href="./forgot-password.html">Change or reset your password</a></p>
+          <article class="sample" aria-labelledby="sample-title">
+            <header>
+              <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+                <rect x="2" y="4" width="20" height="16" rx="3" />
+                <path d="m3 6 9 7 9-7"/>
+              </svg>
+              <h2 id="sample-title">Historical sample alert</h2>
+            </header>
+            <div class="sample-content">
+              <div class="sample-options" role="group" aria-label="Choose an example" hidden>
+                <button type="button" aria-pressed="true" aria-controls="closure-example">Site closure</button>
+                <button type="button" aria-pressed="false" aria-controls="layoff-example">Layoff</button>
+              </div>
+              <div aria-live="polite" aria-atomic="true">
+                <div id="closure-example">
+                  <p class="eyebrow">North Carolina · Notice #202600024</p>
+                  <h3>Family Dollar</h3>
+                  <dl>
+                    <div>
+                      <dt>Employees affected</dt>
+                      <dd>373</dd>
+                    </div>
+                    <div>
+                      <dt>Effective date</dt>
+                      <dd><time datetime="2026-08-12">Aug 12, 2026</time></dd>
+                    </div>
+                  </dl>
+                  <div class="closure-site">
+                    <strong>Permanent site closure</strong>
+                    <span>10401 Monroe Road, Matthews, NC</span>
+                  </div>
+                </div>
+                <div id="layoff-example" hidden>
+                  <p class="eyebrow">North Carolina · Notice #202600014</p>
+                  <h3>Lowe’s Companies, Inc.</h3>
+                  <dl>
+                    <div>
+                      <dt>Employees affected</dt>
+                      <dd>227</dd>
+                    </div>
+                    <div>
+                      <dt>Effective date</dt>
+                      <dd><time datetime="2026-05-01">May 1, 2026</time></dd>
+                    </div>
+                  </dl>
+                  <ul aria-label="Employees affected by worksite">
+                    <li>Charlotte <span class="bar" style="--share: 21.59%"></span><strong>49</strong></li>
+                    <li>Mooresville <span class="bar" style="--share: 78.41%"></span><strong>178</strong></li>
+                  </ul>
+                </div>
+              </div>
+              <a href="https://www.commerce.nc.gov/data-tools-reports/labor-market-data-tools/workforce-warn-reports/report-workforce-warn-summary-list-2026" target="_blank" rel="noopener noreferrer">NC Department of Commerce <span aria-hidden="true">↗</span></a>
+            </div>
+          </article>
+        </div>
+      </div>
     </main>
 
-    <script src="./app.js"></script>
+    <footer class="site-footer">
+      <nav aria-label="Legal">
+        <a href="./privacy.html">Privacy Policy</a>
+        <a href="./terms.html">Terms of Use</a>
+      </nav>
+    </footer>
+
+    <script src="./shared.js"></script>
+    <script src="./public.js"></script>
+    <script src="./coverage-map.js"></script>
   </body>
 </html>
